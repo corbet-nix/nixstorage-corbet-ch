@@ -8,19 +8,13 @@
 # (source -> $HOME -> XDG -> scope), this file converges WHO owns it and
 # HOW FAR it can be walked into.
 #
-# Extracted, with its exact semantics preserved on purpose, from a real,
-# already-running private reconciler that has been chowning/chmodding a
-# multi-pool, multi-hundred-terabyte deployment on an unattended schedule for
-# months. The actual chown/chmod rules this buys you -- recursive chown vs
-# top-dir-only chmod, mis-owned-only, never dereferencing a symlink, roots
-# before leaves, shallow leaves before deep ones, prune honoured on every
-# walk -- live in reconcile.sh, one rule per function, each with its own
-# "why" comment; every one of them reads as counter-intuitive on first
-# sight, and every one is there because someone tried the obvious
-# alternative first, on real data, and it broke something real. This file
-# is the Nix half: the schema, the cross-module wiring, and the
-# assertions that make a bad declaration fail loudly instead of quietly
-# reconciling the wrong thing.
+# The actual chown/chmod rules -- recursive chown vs top-dir-only chmod, mis-owned-only, never
+# dereferencing a symlink, roots before leaves, shallow leaves before deep ones, prune honoured on
+# every walk -- live in reconcile.sh, one rule per function, each with its own "why" comment: every
+# one reads as counter-intuitive on first sight, and every one exists because the obvious
+# alternative broke something real on a live, multi-pool, multi-hundred-terabyte deployment. This
+# file is the Nix half: the schema, the cross-module wiring, and the assertions that make a bad
+# declaration fail loudly instead of quietly reconciling the wrong thing.
 #
 # ── Cross-repo contract: nixstorage CONSUMES nixiam, never the reverse ────
 # `ownership.<path>.owner`/`.group` and `leaves.<path>.identity` are NAMES
@@ -42,11 +36,9 @@
 # the entire reason these are two separate repos is gone.
 #
 # ── Why a standalone reconcile.sh, wrapped, not pkgs.writeShellApplication ──
-# reconcile.sh is deliberately readable as one plain script -- open it,
-# diff it, `bash -n` it, in one sitting -- the same choice this family's
-# private ancestor made, for the same reason: this is the one file in
-# nixstorage where "can a human read every chown/chmod call this thing can
-# possibly make" matters more than everything else being Nix-native.
+# reconcile.sh is deliberately readable as one plain script -- open it, diff it, `bash -n` it, in
+# one sitting: this is the one file in nixstorage where "can a human read every chown/chmod call
+# this thing can possibly make" matters more than everything else being Nix-native.
 #
 # It is wrapped with `pkgs.writeShellScriptBin`, deliberately NOT
 # `pkgs.writeShellApplication`: that helper hard-codes `set -euo pipefail`
@@ -57,6 +49,7 @@
 # abort convergence for every OTHER declared root/leaf still queued behind
 # it in the same invocation. See reconcile.sh's own header for the same
 # note from the script's side of this boundary.
+{ probeFact, collectProbes }:
 { lib, config, pkgs, options, ... }:
 
 with lib;
@@ -64,11 +57,44 @@ with lib;
 let
   cfg = config.nixstorage.reconciler;
 
-  # ── nixiam.posix: read defensively, see header for why ───────────────
-  posixDeclared = options ? nixiam && (options.nixiam ? posix) && (options.nixiam.posix ? identities);
-  identities = config.nixiam.posix.identities or { };
-  groups = config.nixiam.posix.groups or { };
-  podSecurity = config.nixiam.posix.podSecurity or { };
+  # ── nixiam.posix: read through `lib.probeFact` (github:julian-corbet/nixhost-corbet-ch,
+  # `lib/facts.nix`), see header for why. A bare `config.nixiam.posix.… or { }` cannot tell "nixiam
+  # not composed here" from "nixiam composed but `identities`/`groups`/`podSecurity` moved, was
+  # renamed, or was rejected by its own type" -- both silently fall back to `{ }` with a bare `or`,
+  # and the second one is a real defect (this exact shape is what cost `nixstorage.layout` real
+  # weeks elsewhere in this family -- see nixhost's own `lib/facts.nix` header). `probeFact` tells
+  # the two apart: `identities`/`groups`/`podSecurity` below still resolve to `{ }` either way (so
+  # every throw-based assertion downstream that already depends on them keeps behaving exactly as
+  # before), but each probe's own `.warnings` (spliced into `config.warnings` below) renders ONLY
+  # for the composed-but-broken case.
+  identitiesProbe = probeFact {
+    inherit config;
+    namespace = "nixiam.posix";
+    path = "identities";
+    fallback = { };
+  };
+  groupsProbe = probeFact {
+    inherit config;
+    namespace = "nixiam.posix";
+    path = "allGroups";
+    fallback = { };
+  };
+  podSecurityProbe = probeFact {
+    inherit config;
+    namespace = "nixiam.posix";
+    path = "podSecurity";
+    fallback = { };
+  };
+
+  # `posixDeclared` now answers "did `nixiam.posix.identities` actually resolve", collapsing
+  # `probeFact`'s finer "absent" vs. "unresolved" split back to the one boolean the throw messages
+  # below need -- both cases mean the same thing for THEM: there is no identity table here to
+  # look a name up in, whatever the reason. The two states remain separately visible via
+  # `identitiesProbe.warnings` for the one case (composed-but-broken) that is actually a defect.
+  posixDeclared = identitiesProbe.state == "resolved";
+  identities = identitiesProbe.value;
+  groups = groupsProbe.value;
+  podSecurity = podSecurityProbe.value;
 
   # Mirrors nixiam.posix's own private `resolvedGid` (modules/posix.nix):
   # an unset `gid` is a User Private Group, numerically equal to `uid`.
@@ -84,10 +110,13 @@ let
 
   notImportedHint = ''
 
-    nixiam's posix module does not appear to be imported into this
-    configuration at all (checked via `options.nixiam.posix.identities`).
-    Either import it alongside nixstorage, or use a literal numeric
-    uid/gid string here instead of a name.'';
+    nixiam.posix.identities is not available in this configuration --
+    either nixiam's posix module was never imported here at all, or it was
+    but `identities` did not resolve (see any "did not resolve" warning
+    this build produced, above, for which -- that is the one that means the
+    option moved or was renamed, not simply "never imported"). Either
+    import/fix it, or use a literal numeric uid/gid string here instead of
+    a name.'';
 
   resolveOwnerUid = path: spec:
     if isNumericStr spec.owner then lib.toInt spec.owner
@@ -147,11 +176,10 @@ let
     if identities ? ${spec.identity} then identGid identities.${spec.identity}
     else throw "nixstorage.reconciler.leaves.\"${path}\".identity = \"${spec.identity}\" not found in nixiam.posix.identities (see the uid resolution error above for the full message).";
 
-  # `reconcile=false` is ONE honest concept, generalizing what used to be
-  # several separately-named per-leaf carve-out flags (a database owning
-  # its own data directory's lifecycle, a path genuinely owned by a
-  # different system entirely): "declared, visible, asserted against --
-  # but this pass must never chown/chmod it." For a root, that flag lives
+  # `reconcile=false` is ONE honest concept covering every carve-out case (a database owning its
+  # own data directory's lifecycle, a path genuinely owned by a different system entirely):
+  # "declared, visible, asserted against -- but this pass must never chown/chmod it." For a root,
+  # that flag lives
   # locally (`ownership.<path>.reconcile`) because a root's owner can be a
   # bare literal uid with no identity behind it at all. For a LEAF, the
   # flag is never restated here: it is read straight from
@@ -771,6 +799,10 @@ in
         ++ ancestorTraversalAssertions
         ++ duplicatePathAssertions
         ++ pruneOverlapAssertions;
+
+      # Same unconditional posture as `assertions` above, same reason: nixiam.posix state (c) is
+      # exactly as real a defect whether or not the reconcile timer is currently enabled.
+      warnings = (collectProbes [ identitiesProbe groupsProbe podSecurityProbe ]).warnings;
     }
     (mkIf cfg.enable {
       environment.etc."nixstorage/reconcile.json".source = configFile;

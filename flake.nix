@@ -12,7 +12,7 @@
     # "Why nixstorage depends on nixiam, and never the reverse"). This dependency is permanently
     # one-way: nixiam must never learn a dataset name or a pool path.
     nixiam = {
-      url = "github:corbet-nix/nixiam-corbet-ch";
+      url = "git+https://git.corbet.ch/corbet-nix/nixiam-corbet-ch.git?allRefs=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -27,7 +27,7 @@
     # nixstorage.disks would have passed silently while the check still reported success. One
     # recipe taken as a dependency cannot drift from itself the way a hand-kept copy did.
     nixtest = {
-      url = "github:corbet-nix/nixtest-corbet-ch";
+      url = "git+https://git.corbet.ch/corbet-nix/nixtest-corbet-ch.git?allRefs=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -45,7 +45,7 @@
     # `mkNixnas`) -- so a consumer importing `nixosModules.reconciler` sees an ordinary module
     # function and never needs to know `probeFact` exists.
     nixhost = {
-      url = "git+https://github.com/corbet-nix/nixhost-corbet-ch";
+      url = "git+https://git.corbet.ch/corbet-nix/nixhost-corbet-ch.git?allRefs=1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

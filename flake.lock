@@ -134,15 +134,17 @@
         "system-manager": "system-manager"
       },
       "locked": {
+        "allRefs": true,
         "lastModified": 1785466571,
         "narHash": "sha256-BfnFj865JuX2UqCWvhy7FPg/qKPziHzbYPTDV5KlUS8=",
         "rev": "60827e94a069b2bebe3e5c8a0ba7554fbb79c622",
         "type": "git",
-        "url": "https://github.com/corbet-nix/nixhost-corbet-ch"
+        "url": "https://git.corbet.ch/corbet-nix/nixhost-corbet-ch.git"
       },
       "original": {
+        "allRefs": true,
         "type": "git",
-        "url": "https://github.com/corbet-nix/nixhost-corbet-ch"
+        "url": "https://git.corbet.ch/corbet-nix/nixhost-corbet-ch.git"
       }
     },
     "nixiam": {
@@ -153,17 +155,17 @@
         "system-manager": "system-manager_2"
       },
       "locked": {
+        "allRefs": true,
         "lastModified": 1785466971,
         "narHash": "sha256-LEi9IjId7Aq0YmE7YWwKPZa0QsFx4ITyT51bqmnU+cY=",
-        "owner": "corbet-nix",
-        "repo": "nixiam-corbet-ch",
         "rev": "018fc4ffe646e751b1873d7f6b8c73b09b8a4bb3",
-        "type": "github"
+        "type": "git",
+        "url": "https://git.corbet.ch/corbet-nix/nixiam-corbet-ch.git"
       },
       "original": {
-        "owner": "corbet-nix",
-        "repo": "nixiam-corbet-ch",
-        "type": "github"
+        "allRefs": true,
+        "type": "git",
+        "url": "https://git.corbet.ch/corbet-nix/nixiam-corbet-ch.git"
       }
     },
     "nixpkgs": {
@@ -189,17 +191,17 @@
         ]
       },
       "locked": {
+        "allRefs": true,
         "lastModified": 1785454893,
         "narHash": "sha256-6+3x58daI3Ti+NXdcrAVugNp+LSxA6cini1p2jvA91g=",
-        "owner": "corbet-nix",
-        "repo": "nixtest-corbet-ch",
         "rev": "d26f171460e00b01be2b4c640e67fdc6f09a0562",
-        "type": "github"
+        "type": "git",
+        "url": "https://git.corbet.ch/corbet-nix/nixtest-corbet-ch.git"
       },
       "original": {
-        "owner": "corbet-nix",
-        "repo": "nixtest-corbet-ch",
-        "type": "github"
+        "allRefs": true,
+        "type": "git",
+        "url": "https://git.corbet.ch/corbet-nix/nixtest-corbet-ch.git"
       }
     },
     "pre-commit-hooks-nix": {

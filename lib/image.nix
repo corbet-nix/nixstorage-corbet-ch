@@ -46,7 +46,12 @@
 # modules/layout.nix's own `partUuid` option for the full failure story.
 { pkgs }:
 
-{ name, sizeMiB, partitions, sectorSize ? 512 }:
+{
+  name,
+  sizeMiB,
+  partitions,
+  sectorSize ? 512,
+}:
 
 let
   lib = pkgs.lib;
@@ -91,46 +96,53 @@ let
   # it (its submodule defaults it to `null`).
   partUuidOf = p: p.partUuid or null;
 
-  sgdiskCreateArgs = lib.concatMap
-    (p:
-      [
-        "-n"
-        "${toString p.index}:0:${endArgFor p}"
-        "-t"
-        "${toString p.index}:${p.typeGuid}"
-      ]
-      # `-u` is sgdisk's flag for the partition's UNIQUE GUID -- its
-      # identity, not its type (`-t`, just above, and a different field
-      # entirely). Emitted ONLY when declared: without it sgdisk generates
-      # a fresh random one per run, which stays the default.
-      ++ lib.optionals (partUuidOf p != null) [
-        "-u"
-        "${toString p.index}:${partUuidOf p}"
-      ]
-      ++ [
-        "-c"
-        "${toString p.index}:${p.name}"
-      ])
-    indexed;
+  sgdiskCreateArgs = lib.concatMap (
+    p:
+    [
+      "-n"
+      "${toString p.index}:0:${endArgFor p}"
+      "-t"
+      "${toString p.index}:${p.typeGuid}"
+    ]
+    # `-u` is sgdisk's flag for the partition's UNIQUE GUID -- its
+    # identity, not its type (`-t`, just above, and a different field
+    # entirely). Emitted ONLY when declared: without it sgdisk generates
+    # a fresh random one per run, which stays the default.
+    ++ lib.optionals (partUuidOf p != null) [
+      "-u"
+      "${toString p.index}:${partUuidOf p}"
+    ]
+    ++ [
+      "-c"
+      "${toString p.index}:${p.name}"
+    ]
+  ) indexed;
 
   espPartitions = lib.filter (p: p.formatted == "vfat") indexed;
 
   formatEspPartition = p: ''
     echo "nixstorage-layout: formatting partition ${toString p.index} (\"${p.name}\") as vfat..."
-    ${if is4k then ''
-    start_sector="$(sfdisk --sector-size 4096 --json "$out" | jq -r '.partitiontable.partitions[${toString (p.index - 1)}].start')"
-    size_sectors="$(sfdisk --sector-size 4096 --json "$out" | jq -r '.partitiontable.partitions[${toString (p.index - 1)}].size')"
-    '' else ''
-    start_sector="$(sgdisk -i ${toString p.index} "$out" | awk '/^First sector/ {print $3}')"
-    size_sectors="$(sgdisk -i ${toString p.index} "$out" | awk '/^Partition size/ {print $3}')"
-    ''}
+    ${
+      if is4k then
+        ''
+          start_sector="$(sfdisk --sector-size 4096 --json "$out" | jq -r '.partitiontable.partitions[${toString (p.index - 1)}].start')"
+          size_sectors="$(sfdisk --sector-size 4096 --json "$out" | jq -r '.partitiontable.partitions[${toString (p.index - 1)}].size')"
+        ''
+      else
+        ''
+          start_sector="$(sgdisk -i ${toString p.index} "$out" | awk '/^First sector/ {print $3}')"
+          size_sectors="$(sgdisk -i ${toString p.index} "$out" | awk '/^Partition size/ {print $3}')"
+        ''
+    }
     size_kib=$(( size_sectors * ${toString sectorSize} / 1024 ))
     # `-u`: a unique PATH only, never the file itself -- `mkfs.vfat -C`
     # creates the file from nothing and refuses if it already exists, so
     # a plain `mktemp` (which pre-creates an empty file) would collide
     # with it (measured: "mkfs.vfat: file ... already exists").
     esp_tmp="$(mktemp -u)"
-    mkfs.vfat ${lib.optionalString (p.espLabel != null) "-n ${lib.escapeShellArg p.espLabel}"} -C "$esp_tmp" "$size_kib" >&2
+    mkfs.vfat ${
+      lib.optionalString (p.espLabel != null) "-n ${lib.escapeShellArg p.espLabel}"
+    } -C "$esp_tmp" "$size_kib" >&2
     # bs MUST be the medium's sector size: `seek` counts BLOCKS OF bs, and
     # start_sector is expressed in sectors. Mixing the two writes the ESP to
     # one eighth of its intended offset on a 4Kn image.
@@ -139,10 +151,16 @@ let
   '';
 in
 pkgs.runCommand "nixstorage-layout-${name}.img"
-{
-  nativeBuildInputs = [ pkgs.gptfdisk pkgs.dosfstools ]
-    ++ lib.optionals is4k [ pkgs.util-linux pkgs.jq ];
-}
+  {
+    nativeBuildInputs = [
+      pkgs.gptfdisk
+      pkgs.dosfstools
+    ]
+    ++ lib.optionals is4k [
+      pkgs.util-linux
+      pkgs.jq
+    ];
+  }
   ''
     set -euo pipefail
 
@@ -151,15 +169,23 @@ pkgs.runCommand "nixstorage-layout-${name}.img"
     truncate -s ${toString sizeBytes} "$out"
 
     ${lib.optionalString (sgdiskCreateArgs != [ ]) (
-      if is4k then ''
-        sfdisk --sector-size 4096 --label gpt "$out" >&2 <<'SFDISK_EOF'
-${lib.concatMapStringsSep "\n" (p:
-  "${if p.sizeMiB == null then "" else "size=${toString (p.sizeMiB * 1024 * 1024 / 4096)}, "}type=${p.typeGuid}, ${lib.optionalString (partUuidOf p != null) "uuid=${partUuidOf p}, "}name=\"${p.name}\"")
-  indexed}
-SFDISK_EOF
-      '' else ''
-        sgdisk ${lib.concatMapStringsSep " " lib.escapeShellArg sgdiskCreateArgs} "$out" >&2
-      ''
+      if is4k then
+        ''
+                  sfdisk --sector-size 4096 --label gpt "$out" >&2 <<'SFDISK_EOF'
+          ${lib.concatMapStringsSep "\n" (
+            p:
+            "${
+              if p.sizeMiB == null then "" else "size=${toString (p.sizeMiB * 1024 * 1024 / 4096)}, "
+            }type=${p.typeGuid}, ${
+              lib.optionalString (partUuidOf p != null) "uuid=${partUuidOf p}, "
+            }name=\"${p.name}\""
+          ) indexed}
+          SFDISK_EOF
+        ''
+      else
+        ''
+          sgdisk ${lib.concatMapStringsSep " " lib.escapeShellArg sgdiskCreateArgs} "$out" >&2
+        ''
     )}
 
     ${lib.concatMapStringsSep "\n" formatEspPartition espPartitions}

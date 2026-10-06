@@ -50,7 +50,14 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixiam, nixtest, nixhost }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      nixiam,
+      nixtest,
+      nixhost,
+    }:
     let
       lib = nixpkgs.lib;
       # x86_64 ONLY, and narrow on purpose rather than by omission.
@@ -101,7 +108,9 @@
       # result -- see the nixhost input comment above. The exported value is a plain module
       # function taking the usual `{ lib, config, pkgs, options, ... }`; nothing about consuming
       # it changes.
-      nixosModules.reconciler = import ./modules/reconciler.nix { inherit (nixhost.lib) probeFact collectProbes; };
+      nixosModules.reconciler = import ./modules/reconciler.nix {
+        inherit (nixhost.lib) probeFact collectProbes;
+      };
       nixosModules.disks = ./modules/disks.nix;
       nixosModules.layout = ./modules/layout.nix;
       # nixstorage.scrub -- idle-/RAM-/temperature-gated btrfs/xfs/zfs scrub
@@ -179,18 +188,26 @@
       # -- `modules/reconciler.nix`'s own declared cross-repo contract, see that file's header) is
       # real and shipped. `github:corbet-nix/nixiam-corbet-ch` above is published and resolves
       # normally -- see flake.lock and README's "Why nixstorage depends on nixiam" section.
-      checks = forAllSystems (system:
+      checks = forAllSystems (
+        system:
         import ./checks {
           pkgs = pkgsFor system;
-          inherit lib nixpkgs system nixiam nixtest;
+          inherit
+            lib
+            nixpkgs
+            system
+            nixiam
+            nixtest
+            ;
           shapeModule = self.nixosModules.shape;
           deliveryModule = self.nixosModules.delivery;
           reconcilerModule = self.nixosModules.reconciler;
           disksModule = self.nixosModules.disks;
           layoutModule = self.nixosModules.layout;
           scrubModule = self.nixosModules.scrub;
-        });
+        }
+      );
 
-      formatter = forAllSystems (system: (pkgsFor system).nixpkgs-fmt);
+      formatter = forAllSystems (system: (pkgsFor system).nixfmt-rfc-style);
     };
 }

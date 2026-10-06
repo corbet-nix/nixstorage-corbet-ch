@@ -238,7 +238,10 @@
       # a leaf's on-disk numbers ALWAYS come from `identity`, which is
       # exactly what makes the on-disk-uid vs k8s-securityContext
       # assertion below checkable at all.
-      "/tank/apps/data" = { identity = "example-app"; mode = "0750"; };
+      "/tank/apps/data" = {
+        identity = "example-app";
+        mode = "0750";
+      };
 
       # The reconcile = false carve-out itself: declared so this identity
       # is visible end to end (a real uid, a real mode, checked by every
@@ -248,7 +251,10 @@
       # process already owns its lifecycle -- there is no separate
       # per-leaf override for this; the identity's flag is the only one
       # that governs a leaf.
-      "/tank/apps/dbs" = { identity = "example-db"; mode = "0750"; };
+      "/tank/apps/dbs" = {
+        identity = "example-db";
+        mode = "0750";
+      };
     };
   };
 
@@ -354,8 +360,16 @@
   nixiam.posix.identities = {
     # Referenced only as a ROOT owner/group above (no leaf uses it) --
     # `gid` is left unset, defaulting to a User Private Group (== uid).
-    shared-media = { uid = 3000; variant = "native"; reconcile = true; };
-    agents-owner = { uid = 3001; variant = "native"; reconcile = true; };
+    shared-media = {
+      uid = 3000;
+      variant = "native";
+      reconcile = true;
+    };
+    agents-owner = {
+      uid = 3001;
+      variant = "native";
+      reconcile = true;
+    };
 
     # variant = "puid": an s6-overlay/linuxserver.io-style image that
     # starts as root and drops privilege itself via PUID/PGID -- this
@@ -364,7 +378,11 @@
     # instead of `.pod.runAsUser` (see reconciler.nix's own
     # `leafInvariantAssertions` for exactly which pair applies to which
     # variant).
-    example-app = { uid = 3002; variant = "puid"; reconcile = true; };
+    example-app = {
+      uid = 3002;
+      variant = "puid";
+      reconcile = true;
+    };
 
     # uid 26 mirrors a real, common convention (a database engine image's
     # own baked-in uid), which is exactly why it carries `encountered`:

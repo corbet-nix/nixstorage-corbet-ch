@@ -63,15 +63,14 @@ let
   # relay like "SMR drives, then a big HDD pool, then an SSD mirror"
   # cannot be encoded by write-order alone. Ties broken by name for
   # determinism.
-  jobNames =
-    map (p: p.name) (
-      lib.sort (a: b: a.priority < b.priority || (a.priority == b.priority && a.name < b.name)) (
-        lib.mapAttrsToList (n: j: {
-          name = n;
-          priority = j.priority;
-        }) enabledJobs
-      )
-    );
+  jobNames = map (p: p.name) (
+    lib.sort (a: b: a.priority < b.priority || (a.priority == b.priority && a.name < b.name)) (
+      lib.mapAttrsToList (n: j: {
+        name = n;
+        priority = j.priority;
+      }) enabledJobs
+    )
+  );
 
   usedFsTypes = lib.unique (lib.mapAttrsToList (_: j: j.fsType) enabledJobs);
   anyThermal = lib.any (j: j.tempDevices != [ ]) (lib.attrValues enabledJobs);
@@ -113,7 +112,9 @@ let
 
     idle_load_threshold=${toString cfg.idle.loadThreshold}
     min_available_percent=${toString cfg.idle.minAvailablePercent}
-    effective_cores=${if cfg.idle.effectiveCores == null then "$(nproc)" else toString cfg.idle.effectiveCores}
+    effective_cores=${
+      if cfg.idle.effectiveCores == null then "$(nproc)" else toString cfg.idle.effectiveCores
+    }
     allowed_weekdays=" ${toString cfg.idle.allowedWeekdays} "
     recheck_sec=${toString cfg.idle.recheckIntervalSec}
 
@@ -617,135 +618,151 @@ in
         lib.types.submodule (
           { config, ... }:
           {
-          options = {
-            enable = lib.mkOption {
-              type = lib.types.bool;
-              default = true;
-              description = ''
-                Set false to stage a job definition without it actually
-                running yet -- e.g. a target that isn't mounted/ready yet.
-                Kept out of the generated jobs list entirely.
-              '';
-            };
+            options = {
+              enable = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = ''
+                  Set false to stage a job definition without it actually
+                  running yet -- e.g. a target that isn't mounted/ready yet.
+                  Kept out of the generated jobs list entirely.
+                '';
+              };
 
-            priority = lib.mkOption {
-              type = lib.types.int;
-              default = 100;
-              description = ''
-                Lower runs first. This is the ONLY way to express "job A
-                before job B" -- Nix attribute sets have no preserved
-                declaration order. Ties broken by name.
-              '';
-            };
+              priority = lib.mkOption {
+                type = lib.types.int;
+                default = 100;
+                description = ''
+                  Lower runs first. This is the ONLY way to express "job A
+                  before job B" -- Nix attribute sets have no preserved
+                  declaration order. Ties broken by name.
+                '';
+              };
 
-            fsType = lib.mkOption {
-              type = lib.types.enum [
-                "zfs"
-                "btrfs"
-                "xfs"
-              ];
-              description = "Which scrub mechanism this job uses.";
-            };
+              fsType = lib.mkOption {
+                type = lib.types.enum [
+                  "zfs"
+                  "btrfs"
+                  "xfs"
+                ];
+                description = "Which scrub mechanism this job uses.";
+              };
 
-            target = lib.mkOption {
-              type = lib.types.str;
-              description = "Mountpoint (btrfs/xfs) or pool name (zfs).";
-            };
+              target = lib.mkOption {
+                type = lib.types.str;
+                description = "Mountpoint (btrfs/xfs) or pool name (zfs).";
+              };
 
-            group = lib.mkOption {
-              type = lib.types.nullOr lib.types.str;
-              default = null;
-              description = "Key into nixstorage.scrub.groups. null = never contends with anything.";
-            };
+              group = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Key into nixstorage.scrub.groups. null = never contends with anything.";
+              };
 
-            nibbleMinutes = lib.mkOption {
-              type = lib.types.ints.positive;
-              default = 10;
-              description = ''
-                btrfs/zfs only: how long a single nibble runs (start-or-
-                resume, then paced sleep, then pause/cancel) before
-                stopping to let other jobs/ticks have a turn. NOT used for
-                xfs -- xfs_scrub has no checkpoint to resume from across
-                separate heartbeat invocations, so an xfs job instead runs
-                to completion within one invocation, paced live via
-                SIGSTOP/SIGCONT if conditions degrade (see the module's xfs
-                branch). "Small chunks" doesn't apply to xfs; "never cook
-                the disk" still does.
-              '';
-            };
+              nibbleMinutes = lib.mkOption {
+                type = lib.types.ints.positive;
+                default = 10;
+                description = ''
+                  btrfs/zfs only: how long a single nibble runs (start-or-
+                  resume, then paced sleep, then pause/cancel) before
+                  stopping to let other jobs/ticks have a turn. NOT used for
+                  xfs -- xfs_scrub has no checkpoint to resume from across
+                  separate heartbeat invocations, so an xfs job instead runs
+                  to completion within one invocation, paced live via
+                  SIGSTOP/SIGCONT if conditions degrade (see the module's xfs
+                  branch). "Small chunks" doesn't apply to xfs; "never cook
+                  the disk" still does.
+                '';
+              };
 
-            minCycleDays = lib.mkOption {
-              type = lib.types.ints.positive;
-              description = ''
-                Minimum days between finishing one full scrub and being
-                eligible to start the next -- required, no universal default.
-              '';
-            };
+              minCycleDays = lib.mkOption {
+                type = lib.types.ints.positive;
+                description = ''
+                  Minimum days between finishing one full scrub and being
+                  eligible to start the next -- required, no universal default.
+                '';
+              };
 
-            xfsAutoRepair = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = "xfs only: allow xfs_scrub to write repairs. Default false -- report-only, safe for write-once media.";
-            };
+              xfsAutoRepair = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                description = "xfs only: allow xfs_scrub to write repairs. Default false -- report-only, safe for write-once media.";
+              };
 
-            mediaType = lib.mkOption {
-              type = lib.types.enum [ "hdd" "sata-ssd" "nvme" ];
-              default = "hdd";
-              description = ''
-                Physical media type backing `target`. Purely picks sensible
-                DEFAULT temperature thresholds below (tempPaceC/tempResumeC)
-                -- override those two directly if a specific drive model
-                needs a different value. Generic defaults:
-                  hdd:      pace 50C / resume 45C
-                  sata-ssd: pace 60C / resume 55C -- SATA SSDs commonly idle
-                            hotter than HDDs but still benefit from an
-                            external cap during a scrub
-                  nvme:     pace 80C / resume 75C -- NVMe runs hottest of
-                            the three
-                Deliberately NOT auto-detected (e.g. via
-                /sys/block/*/queue/rotational): zvols and some device-mapper
-                stacks are known to report misleading rotational flags --
-                state it explicitly instead.
-              '';
-            };
+              mediaType = lib.mkOption {
+                type = lib.types.enum [
+                  "hdd"
+                  "sata-ssd"
+                  "nvme"
+                ];
+                default = "hdd";
+                description = ''
+                  Physical media type backing `target`. Purely picks sensible
+                  DEFAULT temperature thresholds below (tempPaceC/tempResumeC)
+                  -- override those two directly if a specific drive model
+                  needs a different value. Generic defaults:
+                    hdd:      pace 50C / resume 45C
+                    sata-ssd: pace 60C / resume 55C -- SATA SSDs commonly idle
+                              hotter than HDDs but still benefit from an
+                              external cap during a scrub
+                    nvme:     pace 80C / resume 75C -- NVMe runs hottest of
+                              the three
+                  Deliberately NOT auto-detected (e.g. via
+                  /sys/block/*/queue/rotational): zvols and some device-mapper
+                  stacks are known to report misleading rotational flags --
+                  state it explicitly instead.
+                '';
+              };
 
-            tempDevices = lib.mkOption {
-              type = lib.types.listOf lib.types.path;
-              default = [ ];
-              description = ''
-                `/dev/disk/by-id/...` paths to smartctl-query for
-                temperature. A pool/RAID job should list ALL its member
-                devices -- the gate treats the job as hot if ANY listed
-                device is. Empty list (default) = no thermal gate applied
-                at all, regardless of `mediaType` -- e.g. temperature-
-                monitoring isn't wired up yet for that target, or (a cloud
-                VPS root disk) the underlying virtual block device simply
-                doesn't expose SMART data to read.
-              '';
-            };
+              tempDevices = lib.mkOption {
+                type = lib.types.listOf lib.types.path;
+                default = [ ];
+                description = ''
+                  `/dev/disk/by-id/...` paths to smartctl-query for
+                  temperature. A pool/RAID job should list ALL its member
+                  devices -- the gate treats the job as hot if ANY listed
+                  device is. Empty list (default) = no thermal gate applied
+                  at all, regardless of `mediaType` -- e.g. temperature-
+                  monitoring isn't wired up yet for that target, or (a cloud
+                  VPS root disk) the underlying virtual block device simply
+                  doesn't expose SMART data to read.
+                '';
+              };
 
-            tempPaceC = lib.mkOption {
-              type = lib.types.ints.positive;
-              default = { hdd = 50; "sata-ssd" = 60; nvme = 80; }.${config.mediaType};
-              description = ''
-                Pause (not resume) if any `tempDevices` reads at or above
-                this many °C. Defaults from `mediaType` (see its
-                description) -- override directly for a specific drive
-                model/environment that needs a different value.
-              '';
-            };
+              tempPaceC = lib.mkOption {
+                type = lib.types.ints.positive;
+                default =
+                  {
+                    hdd = 50;
+                    "sata-ssd" = 60;
+                    nvme = 80;
+                  }
+                  .${config.mediaType};
+                description = ''
+                  Pause (not resume) if any `tempDevices` reads at or above
+                  this many °C. Defaults from `mediaType` (see its
+                  description) -- override directly for a specific drive
+                  model/environment that needs a different value.
+                '';
+              };
 
-            tempResumeC = lib.mkOption {
-              type = lib.types.ints.positive;
-              default = { hdd = 45; "sata-ssd" = 55; nvme = 75; }.${config.mediaType};
-              description = ''
-                Informational hysteresis margin below tempPaceC (this
-                module re-checks on the next tick/recheck interval rather
-                than blocking inline until this exact temperature is
-                reached). Defaults from `mediaType`, same as tempPaceC.
-              '';
+              tempResumeC = lib.mkOption {
+                type = lib.types.ints.positive;
+                default =
+                  {
+                    hdd = 45;
+                    "sata-ssd" = 55;
+                    nvme = 75;
+                  }
+                  .${config.mediaType};
+                description = ''
+                  Informational hysteresis margin below tempPaceC (this
+                  module re-checks on the next tick/recheck interval rather
+                  than blocking inline until this exact temperature is
+                  reached). Defaults from `mediaType`, same as tempPaceC.
+                '';
+              };
             };
-          };
           }
         )
       );

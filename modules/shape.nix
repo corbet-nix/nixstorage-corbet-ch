@@ -122,24 +122,24 @@ let
   # is a real, separate risk this cannot close).
   ancestorsOf = name: filter (a: a != name && hasPrefix "${a}/" name) datasetNames;
 
-  classAssertions = concatMap
-    (name:
-      let d = cfg.datasets.${name};
-      in optional (d.class != null && !(elem d.class classNames)) {
-        assertion = false;
-        message = ''
-          nixstorage.shape.datasets."${name}".class is set to "${d.class}",
-          but nixstorage.shape.classes has no such class declared.
-          Declared classes: ${
-            if classNames == [ ] then "(none)" else concatStringsSep ", " classNames
-          }.
-          Either add a `classes."${d.class}"` entry, or fix the typo -- an
-          unrecognized class name here is a silent no-op for whatever
-          reconciler reads this data unless something checks it, which is
-          exactly what this assertion is for.
-        '';
-      })
-    datasetNames;
+  classAssertions = concatMap (
+    name:
+    let
+      d = cfg.datasets.${name};
+    in
+    optional (d.class != null && !(elem d.class classNames)) {
+      assertion = false;
+      message = ''
+        nixstorage.shape.datasets."${name}".class is set to "${d.class}",
+        but nixstorage.shape.classes has no such class declared.
+        Declared classes: ${if classNames == [ ] then "(none)" else concatStringsSep ", " classNames}.
+        Either add a `classes."${d.class}"` entry, or fix the typo -- an
+        unrecognized class name here is a silent no-op for whatever
+        reconciler reads this data unless something checks it, which is
+        exactly what this assertion is for.
+      '';
+    }
+  ) datasetNames;
 
   # See `subtreeMountable` below for the full traversability story this
   # closes. Only fires for a dataset THIS MODULE can see is missing
@@ -147,28 +147,28 @@ let
   # mountpoint above every dataset this file knows about, for instance)
   # is out of scope by construction and stays a documented caveat, not a
   # false sense of completeness.
-  subtreeAssertions = concatMap
-    (name:
-      let d = cfg.datasets.${name};
-      in optionals d.subtreeMountable
-        (map
-          (a: {
-            assertion = cfg.datasets.${a}.subtreeMountable;
-            message = ''
-              nixstorage.shape.datasets."${name}".subtreeMountable = true,
-              but its declared ancestor "${a}" does not also set
-              subtreeMountable = true. A non-traversable ancestor makes the
-              child's own o+x bit meaningless -- an NFS client (or anything
-              else walking the path component by component) never reaches
-              "${name}" at all, because it dies at "${a}" first. Set
-              subtreeMountable = true on every declared ancestor in this
-              chain, or set it to false here and accept that "${name}"
-              cannot be mounted/traversed independently of its parent.
-            '';
-          })
-          (ancestorsOf name))
+  subtreeAssertions = concatMap (
+    name:
+    let
+      d = cfg.datasets.${name};
+    in
+    optionals d.subtreeMountable (
+      map (a: {
+        assertion = cfg.datasets.${a}.subtreeMountable;
+        message = ''
+          nixstorage.shape.datasets."${name}".subtreeMountable = true,
+          but its declared ancestor "${a}" does not also set
+          subtreeMountable = true. A non-traversable ancestor makes the
+          child's own o+x bit meaningless -- an NFS client (or anything
+          else walking the path component by component) never reaches
+          "${name}" at all, because it dies at "${a}" first. Set
+          subtreeMountable = true on every declared ancestor in this
+          chain, or set it to false here and accept that "${name}"
+          cannot be mounted/traversed independently of its parent.
+        '';
+      }) (ancestorsOf name)
     )
-    datasetNames;
+  ) datasetNames;
 
   classModule = { ... }: {
     options = {
@@ -205,7 +205,10 @@ let
       properties = mkOption {
         type = types.attrsOf types.str;
         default = { };
-        example = { acltype = "posixacl"; atime = "off"; };
+        example = {
+          acltype = "posixacl";
+          atime = "off";
+        };
         description = ''
           Any other ZFS-settable property for this class, applied the same
           way `recordsize`/`compression` are: as a plain `zfs set
@@ -247,7 +250,11 @@ let
       };
 
       children = mkOption {
-        type = types.enum [ "reconcile" "inherit" "ignore" ];
+        type = types.enum [
+          "reconcile"
+          "inherit"
+          "ignore"
+        ];
         default = "ignore";
         description = ''
           What convergence does below this dataset:

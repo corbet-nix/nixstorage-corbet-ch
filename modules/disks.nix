@@ -144,9 +144,7 @@ in
           assertion = allDevicesWellTyped && lib.length (lib.unique paths) == lib.length paths;
           message =
             let
-              dup = lib.filter
-                (p: lib.count (q: q == p) paths > 1)
-                (lib.unique paths);
+              dup = lib.filter (p: lib.count (q: q == p) paths > 1) (lib.unique paths);
             in
             ''
               nixstorage.disks: the same device path is declared under more than one name:

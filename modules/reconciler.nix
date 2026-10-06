@@ -51,7 +51,13 @@
 # it in the same invocation. See reconcile.sh's own header for the same
 # note from the script's side of this boundary.
 { probeFact, collectProbes }:
-{ lib, config, pkgs, options, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  options,
+  ...
+}:
 
 with lib;
 
@@ -119,14 +125,18 @@ let
     import/fix it, or use a literal numeric uid/gid string here instead of
     a name.'';
 
-  resolveOwnerUid = path: spec:
-    if isNumericStr spec.owner then lib.toInt spec.owner
-    else if identities ? ${spec.owner} then identities.${spec.owner}.uid
-    else throw ''
-      nixstorage.reconciler.ownership."${path}".owner = "${spec.owner}" is
-      neither a literal numeric uid nor a name in nixiam.posix.identities.
-      Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
-    '';
+  resolveOwnerUid =
+    path: spec:
+    if isNumericStr spec.owner then
+      lib.toInt spec.owner
+    else if identities ? ${spec.owner} then
+      identities.${spec.owner}.uid
+    else
+      throw ''
+        nixstorage.reconciler.ownership."${path}".owner = "${spec.owner}" is
+        neither a literal numeric uid nor a name in nixiam.posix.identities.
+        Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
+      '';
 
   # ⚠ A group NAME is resolved against two independent tables -- the cross-host
   # group registry first, then an identity's own UPG gid. If the same name
@@ -135,47 +145,67 @@ let
   # AUTH_SYS passes gids numerically, so the wrong number does not fail
   # loudly at the mount -- it just grants or denies the wrong access on
   # another machine. Refuse the ambiguity instead of resolving it.
-  ambiguousGroup = name:
-    groups ? ${name} && identities ? ${name}
-    && groups.${name} != identGid identities.${name};
+  ambiguousGroup =
+    name: groups ? ${name} && identities ? ${name} && groups.${name} != identGid identities.${name};
 
-  resolveOwnerGid = path: spec:
-    if isNumericStr spec.group then lib.toInt spec.group
-    else if ambiguousGroup spec.group then throw ''
-      nixstorage.reconciler.ownership."${path}".group = "${spec.group}" is
-      ambiguous: it names BOTH nixiam.posix.groups."${spec.group}"
-      (gid ${toString (groups.${spec.group} or 0)}) AND
-      nixiam.posix.identities."${spec.group}"
-      (resolved gid ${toString (identGid (identities.${spec.group} or { uid = 0; gid = null; }))}),
-      and the two disagree.
+  resolveOwnerGid =
+    path: spec:
+    if isNumericStr spec.group then
+      lib.toInt spec.group
+    else if ambiguousGroup spec.group then
+      throw ''
+        nixstorage.reconciler.ownership."${path}".group = "${spec.group}" is
+        ambiguous: it names BOTH nixiam.posix.groups."${spec.group}"
+        (gid ${toString (groups.${spec.group} or 0)}) AND
+        nixiam.posix.identities."${spec.group}"
+        (resolved gid ${
+          toString (
+            identGid (
+              identities.${spec.group} or {
+                uid = 0;
+                gid = null;
+              }
+            )
+          )
+        }),
+        and the two disagree.
 
-      Resolving this silently would chown the tree to a gid that appears in
-      neither table by intent. Either rename one of them, make the two
-      numbers agree, or write the literal numeric gid here.
-    ''
-    else if groups ? ${spec.group} then groups.${spec.group}
-    else if identities ? ${spec.group} then identGid identities.${spec.group}
-    else throw ''
-      nixstorage.reconciler.ownership."${path}".group = "${spec.group}" is
-      neither a literal numeric gid, a name in nixiam.posix.groups, nor a
-      name in nixiam.posix.identities (an identity's own resolved gid).
-      Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
-    '';
+        Resolving this silently would chown the tree to a gid that appears in
+        neither table by intent. Either rename one of them, make the two
+        numbers agree, or write the literal numeric gid here.
+      ''
+    else if groups ? ${spec.group} then
+      groups.${spec.group}
+    else if identities ? ${spec.group} then
+      identGid identities.${spec.group}
+    else
+      throw ''
+        nixstorage.reconciler.ownership."${path}".group = "${spec.group}" is
+        neither a literal numeric gid, a name in nixiam.posix.groups, nor a
+        name in nixiam.posix.identities (an identity's own resolved gid).
+        Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
+      '';
 
-  resolveLeafUid = path: spec:
-    if identities ? ${spec.identity} then identities.${spec.identity}.uid
-    else throw ''
-      nixstorage.reconciler.leaves."${path}".identity = "${spec.identity}"
-      was not found in nixiam.posix.identities. A leaf's uid/gid are ALWAYS
-      looked up from the identity registry, never restated here -- that is
-      what makes the on-disk-uid vs k8s-runAsUser/PUID invariant checkable
-      at all (see this module's own per-leaf assertions).
-      Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
-    '';
+  resolveLeafUid =
+    path: spec:
+    if identities ? ${spec.identity} then
+      identities.${spec.identity}.uid
+    else
+      throw ''
+        nixstorage.reconciler.leaves."${path}".identity = "${spec.identity}"
+        was not found in nixiam.posix.identities. A leaf's uid/gid are ALWAYS
+        looked up from the identity registry, never restated here -- that is
+        what makes the on-disk-uid vs k8s-runAsUser/PUID invariant checkable
+        at all (see this module's own per-leaf assertions).
+        Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
+      '';
 
-  resolveLeafGid = path: spec:
-    if identities ? ${spec.identity} then identGid identities.${spec.identity}
-    else throw "nixstorage.reconciler.leaves.\"${path}\".identity = \"${spec.identity}\" not found in nixiam.posix.identities (see the uid resolution error above for the full message).";
+  resolveLeafGid =
+    path: spec:
+    if identities ? ${spec.identity} then
+      identGid identities.${spec.identity}
+    else
+      throw "nixstorage.reconciler.leaves.\"${path}\".identity = \"${spec.identity}\" not found in nixiam.posix.identities (see the uid resolution error above for the full message).";
 
   # `reconcile=false` is ONE honest concept covering every carve-out case (a database owning its
   # own data directory's lifecycle, a path genuinely owned by a different system entirely):
@@ -191,7 +221,8 @@ let
   # covers). A root whose `owner` happens to BE an identity name is
   # additionally gated by that identity's own flag too, on top of its
   # local one -- the more restrictive of the two always wins.
-  rootReconcile = path: spec:
+  rootReconcile =
+    path: spec:
     spec.reconcile && (isNumericStr spec.owner || (identities.${spec.owner}.reconcile or true));
 
   leafReconcile = path: spec: identities.${spec.identity}.reconcile;
@@ -216,7 +247,12 @@ let
   # ancestor-chain assertion documents for itself.
   shapeDatasets = config.nixstorage.shape.datasets or { };
   datasetKeyFor = path: lib.removePrefix "/" path;
-  shapeEntryFor = path: shapeDatasets.${datasetKeyFor path} or { prune = false; subtreeMountable = false; };
+  shapeEntryFor =
+    path:
+    shapeDatasets.${datasetKeyFor path} or {
+      prune = false;
+      subtreeMountable = false;
+    };
 
   # ── subtreeMountable: force o+x into the EFFECTIVE mode, never stored ──
   # See nixstorage.shape.datasets.*.subtreeMountable's own description for
@@ -225,14 +261,31 @@ let
   # Applied here, not in shape.nix, because shape.nix is explicit that
   # mode computation is entirely out of its own scope -- ownership is
   # this module's job end to end.
-  hasOtherExec = mode: elem (lib.substring (lib.stringLength mode - 1) 1 mode) [ "1" "3" "5" "7" ];
+  hasOtherExec =
+    mode:
+    elem (lib.substring (lib.stringLength mode - 1) 1 mode) [
+      "1"
+      "3"
+      "5"
+      "7"
+    ];
 
-  forceOtherExecDigit = d: {
-    "0" = "1"; "1" = "1"; "2" = "3"; "3" = "3";
-    "4" = "5"; "5" = "5"; "6" = "7"; "7" = "7";
-  }.${d};
+  forceOtherExecDigit =
+    d:
+    {
+      "0" = "1";
+      "1" = "1";
+      "2" = "3";
+      "3" = "3";
+      "4" = "5";
+      "5" = "5";
+      "6" = "7";
+      "7" = "7";
+    }
+    .${d};
 
-  forceOtherExec = mode:
+  forceOtherExec =
+    mode:
     let
       len = lib.stringLength mode;
       lastDigit = lib.substring (len - 1) 1 mode;
@@ -240,8 +293,8 @@ let
     in
     rest + forceOtherExecDigit lastDigit;
 
-  effectiveModeOf = path: spec:
-    if (shapeEntryFor path).subtreeMountable then forceOtherExec spec.mode else spec.mode;
+  effectiveModeOf =
+    path: spec: if (shapeEntryFor path).subtreeMountable then forceOtherExec spec.mode else spec.mode;
 
   effectiveModes = mapAttrs effectiveModeOf cfg.ownership;
 
@@ -259,9 +312,10 @@ let
   # actual MODE VALUE this module is about to write carries the bit that
   # boolean promises, across the (possibly larger, possibly differently
   # shaped) ownership-root ancestor chain.
-  ancestorTraversalAssertions = flatten (map
-    (p: map
-      (a: {
+  ancestorTraversalAssertions = flatten (
+    map (
+      p:
+      map (a: {
         assertion = hasOtherExec effectiveModes.${a};
         message = ''
           nixstorage.reconciler.ownership."${p}" is subtreeMountable (per
@@ -278,48 +332,49 @@ let
           checks the identical requirement against every reconciler
           ownership root shape.nix has no visibility into on its own.
         '';
-      })
-      (filter (a: isProperAncestor a p) (attrNames cfg.ownership)))
-    subtreeMountablePaths);
+      }) (filter (a: isProperAncestor a p) (attrNames cfg.ownership))
+    ) subtreeMountablePaths
+  );
 
   # ── structural sanity: machine-detectable mistakes, not documentation ──
   absolutePathAssertions =
-    (map
-      (path: {
-        assertion = hasPrefix "/" path;
-        message = ''nixstorage.reconciler.ownership."${path}" is not an absolute path -- every declared tree root must start with "/".'';
-      })
-      (attrNames cfg.ownership))
-    ++ (map
-      (path: {
-        assertion = hasPrefix "/" path;
-        message = ''nixstorage.reconciler.leaves."${path}" is not an absolute path -- every declared app leaf must start with "/".'';
-      })
-      (attrNames cfg.leaves))
-    ++ (imap0
-      (i: p: {
-        assertion = hasPrefix "/" p;
-        message = "nixstorage.reconciler.prune[${toString i}] (\"${p}\") is not an absolute path.";
-      })
-      cfg.prune);
+    (map (path: {
+      assertion = hasPrefix "/" path;
+      message = ''nixstorage.reconciler.ownership."${path}" is not an absolute path -- every declared tree root must start with "/".'';
+    }) (attrNames cfg.ownership))
+    ++ (map (path: {
+      assertion = hasPrefix "/" path;
+      message = ''nixstorage.reconciler.leaves."${path}" is not an absolute path -- every declared app leaf must start with "/".'';
+    }) (attrNames cfg.leaves))
+    ++ (imap0 (i: p: {
+      assertion = hasPrefix "/" p;
+      message = "nixstorage.reconciler.prune[${toString i}] (\"${p}\") is not an absolute path.";
+    }) cfg.prune);
 
   identityExistenceAssertions =
-    (concatMap
-      (path:
-        let spec = cfg.ownership.${path}; in
-        optional (!(isNumericStr spec.owner) && !(identities ? ${spec.owner})) {
-          assertion = false;
-          message = ''
-            nixstorage.reconciler.ownership."${path}".owner = "${spec.owner}"
-            is neither a literal numeric uid nor a name in
-            nixiam.posix.identities. Declared identities: ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
-          '';
-        })
-      (attrNames cfg.ownership))
-    ++ (concatMap
-      (path:
-        let spec = cfg.ownership.${path}; in
-        optional (!(isNumericStr spec.group) && !(groups ? ${spec.group}) && !(identities ? ${spec.group})) {
+    (concatMap (
+      path:
+      let
+        spec = cfg.ownership.${path};
+      in
+      optional (!(isNumericStr spec.owner) && !(identities ? ${spec.owner})) {
+        assertion = false;
+        message = ''
+          nixstorage.reconciler.ownership."${path}".owner = "${spec.owner}"
+          is neither a literal numeric uid nor a name in
+          nixiam.posix.identities. Declared identities: ${availableIdentities}.${
+            optionalString (!posixDeclared) notImportedHint
+          }
+        '';
+      }
+    ) (attrNames cfg.ownership))
+    ++ (concatMap (
+      path:
+      let
+        spec = cfg.ownership.${path};
+      in
+      optional (!(isNumericStr spec.group) && !(groups ? ${spec.group}) && !(identities ? ${spec.group}))
+        {
           assertion = false;
           message = ''
             nixstorage.reconciler.ownership."${path}".group = "${spec.group}"
@@ -327,20 +382,22 @@ let
             nor a name in nixiam.posix.identities. Declared identities:
             ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
           '';
-        })
-      (attrNames cfg.ownership))
-    ++ (concatMap
-      (path:
-        let spec = cfg.leaves.${path}; in
-        optional (!(identities ? ${spec.identity})) {
-          assertion = false;
-          message = ''
-            nixstorage.reconciler.leaves."${path}".identity = "${spec.identity}"
-            was not found in nixiam.posix.identities. Declared identities:
-            ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
-          '';
-        })
-      (attrNames cfg.leaves));
+        }
+    ) (attrNames cfg.ownership))
+    ++ (concatMap (
+      path:
+      let
+        spec = cfg.leaves.${path};
+      in
+      optional (!(identities ? ${spec.identity})) {
+        assertion = false;
+        message = ''
+          nixstorage.reconciler.leaves."${path}".identity = "${spec.identity}"
+          was not found in nixiam.posix.identities. Declared identities:
+          ${availableIdentities}.${optionalString (!posixDeclared) notImportedHint}
+        '';
+      }
+    ) (attrNames cfg.leaves));
 
   # THE invariant this module exists to make machine-checkable rather than
   # a comment: a leaf's on-disk uid/gid (what this reconciler actually
@@ -360,8 +417,9 @@ let
   # checked is indistinguishable from one that silently stopped holding --
   # this is the trip-wire for the day nixiam's own derivation, or this
   # module's own resolution path, changes underneath that guarantee.
-  leafInvariantAssertions = flatten (map
-    (path:
+  leafInvariantAssertions = flatten (
+    map (
+      path:
       let
         spec = cfg.leaves.${path};
         n = spec.identity;
@@ -372,71 +430,75 @@ let
           gid = identGid ident;
           ps = podSecurity.${n};
         in
-        if ident.variant == "native" then [
-          {
-            assertion = ps.pod.runAsUser == ident.uid;
-            message = ''
-              nixstorage.reconciler.leaves."${path}" uses identity "${n}"
-              (variant "native"): its on-disk uid
-              (nixiam.posix.identities.${n}.uid = ${toString ident.uid}, what
-              this leaf is actually chowned to) does not match
-              nixiam.posix.podSecurity.${n}.pod.runAsUser
-              (${toString ps.pod.runAsUser}). This should be structurally
-              impossible -- both are derived from the same identity entry --
-              so if this fires, whatever broke that derivation is the real
-              bug, not this leaf's declaration.
-            '';
-          }
-          {
-            assertion = ps.pod.runAsGroup == gid;
-            message = ''
-              nixstorage.reconciler.leaves."${path}" uses identity "${n}":
-              its on-disk gid (${toString gid}) does not match
-              nixiam.posix.podSecurity.${n}.pod.runAsGroup
-              (${toString ps.pod.runAsGroup}). Same failure class as the
-              runAsUser check above, one field over.
-            '';
-          }
-        ] else [
-          {
-            assertion = ps.env.PUID == toString ident.uid;
-            message = ''
-              nixstorage.reconciler.leaves."${path}" uses identity "${n}"
-              (variant "puid" -- an s6-overlay/linuxserver.io-style image:
-              starts as root, drops privilege itself via PUID/PGID). Its
-              on-disk uid (${toString ident.uid}) does not match
-              nixiam.posix.podSecurity.${n}.env.PUID (${ps.env.PUID}). If
-              this ever drifts, the container's own entrypoint chowns its
-              data to a DIFFERENT uid than this reconciler applies, and the
-              two fight each other's ownership forever, once per restart
-              and once per timer tick.
-            '';
-          }
-          {
-            assertion = ps.env.PGID == toString gid;
-            message = ''
-              nixstorage.reconciler.leaves."${path}" uses identity "${n}":
-              its on-disk gid (${toString gid}) does not match
-              nixiam.posix.podSecurity.${n}.env.PGID (${ps.env.PGID}).
-            '';
-          }
-        ]
-      ))
-    (attrNames cfg.leaves));
+        if ident.variant == "native" then
+          [
+            {
+              assertion = ps.pod.runAsUser == ident.uid;
+              message = ''
+                nixstorage.reconciler.leaves."${path}" uses identity "${n}"
+                (variant "native"): its on-disk uid
+                (nixiam.posix.identities.${n}.uid = ${toString ident.uid}, what
+                this leaf is actually chowned to) does not match
+                nixiam.posix.podSecurity.${n}.pod.runAsUser
+                (${toString ps.pod.runAsUser}). This should be structurally
+                impossible -- both are derived from the same identity entry --
+                so if this fires, whatever broke that derivation is the real
+                bug, not this leaf's declaration.
+              '';
+            }
+            {
+              assertion = ps.pod.runAsGroup == gid;
+              message = ''
+                nixstorage.reconciler.leaves."${path}" uses identity "${n}":
+                its on-disk gid (${toString gid}) does not match
+                nixiam.posix.podSecurity.${n}.pod.runAsGroup
+                (${toString ps.pod.runAsGroup}). Same failure class as the
+                runAsUser check above, one field over.
+              '';
+            }
+          ]
+        else
+          [
+            {
+              assertion = ps.env.PUID == toString ident.uid;
+              message = ''
+                nixstorage.reconciler.leaves."${path}" uses identity "${n}"
+                (variant "puid" -- an s6-overlay/linuxserver.io-style image:
+                starts as root, drops privilege itself via PUID/PGID). Its
+                on-disk uid (${toString ident.uid}) does not match
+                nixiam.posix.podSecurity.${n}.env.PUID (${ps.env.PUID}). If
+                this ever drifts, the container's own entrypoint chowns its
+                data to a DIFFERENT uid than this reconciler applies, and the
+                two fight each other's ownership forever, once per restart
+                and once per timer tick.
+              '';
+            }
+            {
+              assertion = ps.env.PGID == toString gid;
+              message = ''
+                nixstorage.reconciler.leaves."${path}" uses identity "${n}":
+                its on-disk gid (${toString gid}) does not match
+                nixiam.posix.podSecurity.${n}.env.PGID (${ps.env.PGID}).
+              '';
+            }
+          ]
+      )
+    ) (attrNames cfg.leaves)
+  );
 
   duplicatePathAssertions =
-    let shared = filter (p: elem p (attrNames cfg.leaves)) (attrNames cfg.ownership); in
-    map
-      (p: {
-        assertion = false;
-        message = ''
-          "${p}" is declared as BOTH nixstorage.reconciler.ownership and
-          .leaves. A tree root (swept to one tree-wide owner) and an app
-          leaf (swept to one identity, re-won AFTER every root pass) are
-          mutually exclusive roles for the same path -- pick one.
-        '';
-      })
-      shared;
+    let
+      shared = filter (p: elem p (attrNames cfg.leaves)) (attrNames cfg.ownership);
+    in
+    map (p: {
+      assertion = false;
+      message = ''
+        "${p}" is declared as BOTH nixstorage.reconciler.ownership and
+        .leaves. A tree root (swept to one tree-wide owner) and an app
+        leaf (swept to one identity, re-won AFTER every root pass) are
+        mutually exclusive roles for the same path -- pick one.
+      '';
+    }) shared;
 
   # A self-pruned active path is a silent no-op, not a loud one: its own
   # `find "$path" -path "$path" -prune` stops at the top directory and
@@ -452,18 +514,16 @@ let
       # report this exact same overlap twice.
       overlapping = unique (filter (p: elem p allPrune) (activeRoots ++ activeLeaves));
     in
-    map
-      (p: {
-        assertion = false;
-        message = ''
-          "${p}" is declared as an ACTIVELY reconciled root/leaf, but also
-          appears in the effective prune set (nixstorage.reconciler.prune,
-          or a nixstorage.shape.datasets."${datasetKeyFor p}".prune = true
-          dataset at the same path). Either drop it from prune, or mark it
-          reconcile = false here instead of pruning it.
-        '';
-      })
-      overlapping;
+    map (p: {
+      assertion = false;
+      message = ''
+        "${p}" is declared as an ACTIVELY reconciled root/leaf, but also
+        appears in the effective prune set (nixstorage.reconciler.prune,
+        or a nixstorage.shape.datasets."${datasetKeyFor p}".prune = true
+        dataset at the same path). Either drop it from prune, or mark it
+        reconcile = false here instead of pruning it.
+      '';
+    }) overlapping;
 
   # ── the aggregate prune list, fed to every `find` in reconcile.sh ─────
   # Three sources, all folded into ONE list so the script only ever has to
@@ -478,7 +538,9 @@ let
   # back out from under whatever legitimately owns it, every single run --
   # `reconcile = false` and `prune` would otherwise fight each other
   # forever instead of composing.
-  shapePrunePaths = mapAttrsToList (dsName: _: "/" + dsName) (filterAttrs (_: d: d.prune) shapeDatasets);
+  shapePrunePaths = mapAttrsToList (dsName: _: "/" + dsName) (
+    filterAttrs (_: d: d.prune) shapeDatasets
+  );
   carveOutRootPaths = attrNames (filterAttrs (p: s: !(rootReconcile p s)) cfg.ownership);
   carveOutLeafPaths = attrNames (filterAttrs (p: s: !(leafReconcile p s)) cfg.leaves);
   allPrune = unique (cfg.prune ++ shapePrunePaths ++ carveOutRootPaths ++ carveOutLeafPaths);
@@ -490,29 +552,27 @@ let
   # resolved JSON document at run time and contains no Nix-shaped logic of
   # its own at all.
   renderedModel = {
-    roots = mapAttrs
-      (path: spec: {
-        uid = resolveOwnerUid path spec;
-        gid = resolveOwnerGid path spec;
-        mode = effectiveModes.${path};
-        recurse = spec.recurse;
-        reconcile = rootReconcile path spec;
-      })
-      cfg.ownership;
-    leaves = mapAttrs
-      (path: spec: {
-        uid = resolveLeafUid path spec;
-        gid = resolveLeafGid path spec;
-        mode = spec.mode;
-        reconcile = leafReconcile path spec;
-      })
-      cfg.leaves;
+    roots = mapAttrs (path: spec: {
+      uid = resolveOwnerUid path spec;
+      gid = resolveOwnerGid path spec;
+      mode = effectiveModes.${path};
+      recurse = spec.recurse;
+      reconcile = rootReconcile path spec;
+    }) cfg.ownership;
+    leaves = mapAttrs (path: spec: {
+      uid = resolveLeafUid path spec;
+      gid = resolveLeafGid path spec;
+      mode = spec.mode;
+      reconcile = leafReconcile path spec;
+    }) cfg.leaves;
     prune = allPrune;
   };
 
   configFile = pkgs.writeText "nixstorage-reconcile.json" (builtins.toJSON renderedModel);
 
-  reconcilePackage = pkgs.writeShellScriptBin "nixstorage-reconcile" (builtins.readFile ./reconcile.sh);
+  reconcilePackage = pkgs.writeShellScriptBin "nixstorage-reconcile" (
+    builtins.readFile ./reconcile.sh
+  );
 
 in
 {
@@ -569,104 +629,106 @@ in
         (checked by assertion, not left to fail as a raw missing-attribute
         trace).
       '';
-      type = types.attrsOf (types.submodule {
-        options = {
-          owner = mkOption {
-            type = types.str;
-            example = "3000";
-            description = ''
-              A literal numeric uid (as a string, e.g. `"3000"`), or a name
-              found in `nixiam.posix.identities.<name>.uid`. No default --
-              every declared root needs an explicit, deliberate owner;
-              silently defaulting one is exactly how a fresh tree ends up
-              owned by whatever happened to be running when it was first
-              created.
-            '';
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            owner = mkOption {
+              type = types.str;
+              example = "3000";
+              description = ''
+                A literal numeric uid (as a string, e.g. `"3000"`), or a name
+                found in `nixiam.posix.identities.<name>.uid`. No default --
+                every declared root needs an explicit, deliberate owner;
+                silently defaulting one is exactly how a fresh tree ends up
+                owned by whatever happened to be running when it was first
+                created.
+              '';
+            };
+
+            group = mkOption {
+              type = types.str;
+              example = "3000";
+              description = ''
+                A literal numeric gid (as a string), a name found in
+                `nixiam.posix.groups.<name>` (a shared group, independent of
+                any one identity), or a name found in
+                `nixiam.posix.identities.<name>` (that identity's own resolved
+                gid -- a User Private Group unless it overrides `gid`). No
+                default, same reasoning as `owner`.
+              '';
+            };
+
+            mode = mkOption {
+              type = types.strMatching "^[0-7]{4}$";
+              example = "2750";
+              description = ''
+                The tree root's mode, always as the full 4-digit octal form
+                (setuid/setgid/sticky digit included even when it's `0`, e.g.
+                `"0755"`) -- written out explicitly rather than a 3-digit
+                form so every declared root visibly states whether it carries
+                a special bit, instead of a reader having to know that a
+                missing 4th digit means zero. Applied to the TOP DIRECTORY
+                ONLY, never recursively -- see reconcile.sh's own
+                `do_chmod_topdir` for why a recursive chmod would be actively
+                wrong here (it would make every plain file underneath setgid
+                and group-executable too), not just expensive.
+
+                If `nixstorage.shape.datasets."<dataset-name-for-this-path>"`
+                (see that module for the exact key translation) sets
+                `subtreeMountable = true`, the o+x ("others" traverse) bit is
+                forced into the EFFECTIVE mode actually written, regardless
+                of what is typed here -- this field always reflects your
+                intent, the reconciler is the one that adds the one bit a
+                traversable subtree structurally requires.
+              '';
+            };
+
+            recurse = mkOption {
+              type = types.bool;
+              example = true;
+              description = ''
+                `true`: this is a genuine content tree (a human's home
+                directory, a media library) -- the owner's uid/gid must reach
+                every file underneath it, because the uid that actually needs
+                fixing lives in the CONTENT, not just the top directory.
+                `false`: this is a container/parent directory whose own
+                children are entirely owned by `leaves` below (e.g. an
+                `/appdata` parent holding many independently-owned app
+                directories) -- only the top directory itself is chowned/
+                chmodded, never descended into. No default: every root needs
+                an explicit, considered answer, because getting this backwards
+                either recursively chowns thousands of files that belong to
+                other identities (true when it should be false) or leaves an
+                entire content tree's real files mis-owned forever (false
+                when it should be true).
+              '';
+            };
+
+            reconcile = mkOption {
+              type = types.bool;
+              default = true;
+              description = ''
+                `false`: this root is declared -- visible to the model, still
+                checked by every structural assertion above -- but this pass
+                must never chown or chmod it, because something else already
+                owns its data's ownership lifecycle (a different, already-
+                running system sharing this registry's numbering scheme; a
+                human-managed exception). Automatically added to the
+                aggregate prune set (see `prune` below) so that an ANCESTOR
+                root's own recursive sweep does not silently "fix" this
+                carve-out's ownership right back out from under whatever
+                legitimately owns it.
+
+                If `owner` names an identity, that identity's own
+                `nixiam.posix.identities.<name>.reconcile` flag is ALSO
+                consulted, and the more restrictive of the two always wins --
+                you cannot force-enable reconciliation here against an
+                identity that has declared itself off limits.
+              '';
+            };
           };
-
-          group = mkOption {
-            type = types.str;
-            example = "3000";
-            description = ''
-              A literal numeric gid (as a string), a name found in
-              `nixiam.posix.groups.<name>` (a shared group, independent of
-              any one identity), or a name found in
-              `nixiam.posix.identities.<name>` (that identity's own resolved
-              gid -- a User Private Group unless it overrides `gid`). No
-              default, same reasoning as `owner`.
-            '';
-          };
-
-          mode = mkOption {
-            type = types.strMatching "^[0-7]{4}$";
-            example = "2750";
-            description = ''
-              The tree root's mode, always as the full 4-digit octal form
-              (setuid/setgid/sticky digit included even when it's `0`, e.g.
-              `"0755"`) -- written out explicitly rather than a 3-digit
-              form so every declared root visibly states whether it carries
-              a special bit, instead of a reader having to know that a
-              missing 4th digit means zero. Applied to the TOP DIRECTORY
-              ONLY, never recursively -- see reconcile.sh's own
-              `do_chmod_topdir` for why a recursive chmod would be actively
-              wrong here (it would make every plain file underneath setgid
-              and group-executable too), not just expensive.
-
-              If `nixstorage.shape.datasets."<dataset-name-for-this-path>"`
-              (see that module for the exact key translation) sets
-              `subtreeMountable = true`, the o+x ("others" traverse) bit is
-              forced into the EFFECTIVE mode actually written, regardless
-              of what is typed here -- this field always reflects your
-              intent, the reconciler is the one that adds the one bit a
-              traversable subtree structurally requires.
-            '';
-          };
-
-          recurse = mkOption {
-            type = types.bool;
-            example = true;
-            description = ''
-              `true`: this is a genuine content tree (a human's home
-              directory, a media library) -- the owner's uid/gid must reach
-              every file underneath it, because the uid that actually needs
-              fixing lives in the CONTENT, not just the top directory.
-              `false`: this is a container/parent directory whose own
-              children are entirely owned by `leaves` below (e.g. an
-              `/appdata` parent holding many independently-owned app
-              directories) -- only the top directory itself is chowned/
-              chmodded, never descended into. No default: every root needs
-              an explicit, considered answer, because getting this backwards
-              either recursively chowns thousands of files that belong to
-              other identities (true when it should be false) or leaves an
-              entire content tree's real files mis-owned forever (false
-              when it should be true).
-            '';
-          };
-
-          reconcile = mkOption {
-            type = types.bool;
-            default = true;
-            description = ''
-              `false`: this root is declared -- visible to the model, still
-              checked by every structural assertion above -- but this pass
-              must never chown or chmod it, because something else already
-              owns its data's ownership lifecycle (a different, already-
-              running system sharing this registry's numbering scheme; a
-              human-managed exception). Automatically added to the
-              aggregate prune set (see `prune` below) so that an ANCESTOR
-              root's own recursive sweep does not silently "fix" this
-              carve-out's ownership right back out from under whatever
-              legitimately owns it.
-
-              If `owner` names an identity, that identity's own
-              `nixiam.posix.identities.<name>.reconcile` flag is ALSO
-              consulted, and the more restrictive of the two always wins --
-              you cannot force-enable reconciliation here against an
-              identity that has declared itself off limits.
-            '';
-          };
-        };
-      });
+        }
+      );
     };
 
     leaves = mkOption {
@@ -688,41 +750,43 @@ in
         uid independent of the identity registry could restate a WRONG
         one, silently, with nothing left to check it against.
       '';
-      type = types.attrsOf (types.submodule {
-        options = {
-          identity = mkOption {
-            type = types.str;
-            example = "myapp";
-            description = ''
-              Name in `nixiam.posix.identities`. This leaf's on-disk uid/gid
-              ARE that identity's `uid`/resolved `gid`, full stop -- see
-              this option group's own header for why there is no
-              literal-number escape hatch here (there is one on
-              `ownership.<path>.owner`/`.group`, deliberately, because a
-              tree root's owner is often a human account with no
-              Kubernetes workload behind it at all; an app leaf, by
-              definition, always has exactly the identity that owns it).
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            identity = mkOption {
+              type = types.str;
+              example = "myapp";
+              description = ''
+                Name in `nixiam.posix.identities`. This leaf's on-disk uid/gid
+                ARE that identity's `uid`/resolved `gid`, full stop -- see
+                this option group's own header for why there is no
+                literal-number escape hatch here (there is one on
+                `ownership.<path>.owner`/`.group`, deliberately, because a
+                tree root's owner is often a human account with no
+                Kubernetes workload behind it at all; an app leaf, by
+                definition, always has exactly the identity that owns it).
 
-              Whether this pass is actually allowed to touch this leaf's
-              ownership is controlled entirely by
-              `nixiam.posix.identities.<name>.reconcile` -- there is no
-              separate per-leaf override; see that option's own
-              description in nixiam for the two real shapes it covers.
-            '';
-          };
+                Whether this pass is actually allowed to touch this leaf's
+                ownership is controlled entirely by
+                `nixiam.posix.identities.<name>.reconcile` -- there is no
+                separate per-leaf override; see that option's own
+                description in nixiam for the two real shapes it covers.
+              '';
+            };
 
-          mode = mkOption {
-            type = types.strMatching "^[0-7]{4}$";
-            example = "2770";
-            description = ''
-              Same 4-digit, top-directory-only mode as
-              `ownership.<path>.mode` above -- see that option's own
-              description for the full reasoning, all of which applies
-              identically here.
-            '';
+            mode = mkOption {
+              type = types.strMatching "^[0-7]{4}$";
+              example = "2770";
+              description = ''
+                Same 4-digit, top-directory-only mode as
+                `ownership.<path>.mode` above -- see that option's own
+                description for the full reasoning, all of which applies
+                identically here.
+              '';
+            };
           };
-        };
-      });
+        }
+      );
     };
 
     prune = mkOption {
@@ -803,7 +867,12 @@ in
 
       # Same unconditional posture as `assertions` above, same reason: nixiam.posix state (c) is
       # exactly as real a defect whether or not the reconcile timer is currently enabled.
-      warnings = (collectProbes [ identitiesProbe groupsProbe podSecurityProbe ]).warnings;
+      warnings =
+        (collectProbes [
+          identitiesProbe
+          groupsProbe
+          podSecurityProbe
+        ]).warnings;
     }
     (mkIf cfg.enable {
       environment.etc."nixstorage/reconcile.json".source = configFile;
@@ -830,7 +899,11 @@ in
         # of `environment.systemPackages`'s own closure on essentially every
         # real system already) -- `path` is the idiomatic NixOS way to widen
         # a single unit's PATH without touching the host's own.
-        path = [ pkgs.jq pkgs.coreutils pkgs.findutils ];
+        path = [
+          pkgs.jq
+          pkgs.coreutils
+          pkgs.findutils
+        ];
       };
 
       systemd.timers.nixstorage-reconcile = mkIf (cfg.onCalendar != null) {

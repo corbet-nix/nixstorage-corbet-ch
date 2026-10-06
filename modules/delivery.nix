@@ -41,40 +41,44 @@ let
 
   categoryNames = attrNames cfg.categories;
 
-  homeAssertions = concatMap
-    (name:
-      let c = cfg.categories.${name};
-      in optional (hasInfix "/" c.home) {
-        assertion = false;
-        message = ''
-          nixstorage.delivery.categories."${name}".home = "${c.home}"
-          contains a "/". `home` names a single leaf directly under
-          `$HOME` (the thing a real `$HOME/<leaf>` entry is named), not a
-          path -- a value with a slash in it does not describe a deeper
-          location, it silently produces whatever your delivery mechanism
-          does with a slash in a single path component (on most of them:
-          nothing sensible). If you mean a role living INSIDE another
-          category, that is exactly what `xdgSubdirectory` below is for.
-        '';
-      })
-    categoryNames;
+  homeAssertions = concatMap (
+    name:
+    let
+      c = cfg.categories.${name};
+    in
+    optional (hasInfix "/" c.home) {
+      assertion = false;
+      message = ''
+        nixstorage.delivery.categories."${name}".home = "${c.home}"
+        contains a "/". `home` names a single leaf directly under
+        `$HOME` (the thing a real `$HOME/<leaf>` entry is named), not a
+        path -- a value with a slash in it does not describe a deeper
+        location, it silently produces whatever your delivery mechanism
+        does with a slash in a single path component (on most of them:
+        nothing sensible). If you mean a role living INSIDE another
+        category, that is exactly what `xdgSubdirectory` below is for.
+      '';
+    }
+  ) categoryNames;
 
-  xdgSubdirAssertions = concatMap
-    (name:
-      let c = cfg.categories.${name};
-      in optional (c.xdgSubdirectory != null && c.xdg == null) {
-        assertion = false;
-        message = ''
-          nixstorage.delivery.categories."${name}".xdgSubdirectory is set
-          ("${c.xdgSubdirectory}"), but `xdg` is null on the same category.
-          `xdgSubdirectory` narrows WHICH ROLE inside this category's
-          `home` is fulfilled by a subdirectory instead of the category
-          root -- it has nothing to narrow if no XDG role is declared at
-          all. Set `xdg` to the role this subdirectory fulfills, or drop
-          `xdgSubdirectory` if this category fills no XDG role.
-        '';
-      })
-    categoryNames;
+  xdgSubdirAssertions = concatMap (
+    name:
+    let
+      c = cfg.categories.${name};
+    in
+    optional (c.xdgSubdirectory != null && c.xdg == null) {
+      assertion = false;
+      message = ''
+        nixstorage.delivery.categories."${name}".xdgSubdirectory is set
+        ("${c.xdgSubdirectory}"), but `xdg` is null on the same category.
+        `xdgSubdirectory` narrows WHICH ROLE inside this category's
+        `home` is fulfilled by a subdirectory instead of the category
+        root -- it has nothing to narrow if no XDG role is declared at
+        all. Set `xdg` to the role this subdirectory fulfills, or drop
+        `xdgSubdirectory` if this category fills no XDG role.
+      '';
+    }
+  ) categoryNames;
 
   categoryModule = { ... }: {
     options = {
@@ -173,7 +177,11 @@ let
       };
 
       mount = mkOption {
-        type = types.enum [ "zfs" "nfs" "none" ];
+        type = types.enum [
+          "zfs"
+          "nfs"
+          "none"
+        ];
         example = "zfs";
         description = ''
           How this category is delivered, on whichever host is currently

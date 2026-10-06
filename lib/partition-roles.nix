@@ -24,7 +24,7 @@
 # header for exactly where that boundary sits for `luks` in particular --
 # the one place getting this wrong would mean embedding real key material
 # in a world-readable Nix store path, which this repo will never do.
-{}:
+{ }:
 {
   esp = {
     typeGuid = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";

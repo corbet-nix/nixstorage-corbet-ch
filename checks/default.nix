@@ -23,7 +23,7 @@
 # with no acting surface at all -- so every check in THIS file outside of `./layout.nix`'s own
 # two build proofs remains eval-only.
 #
-# `disks-purity` (below, via `./purity.nix`) is a fourth kind, specific to `modules/disks.nix`
+# `disks-purity` (below, via `nixtest.lib.mkPurityChecks` inline) is a fourth kind, specific to `modules/disks.nix`
 # only -- a generalisation of nixiam/modules/posix.nix's own `posix-purity` check group,
 # mechanically proving the "pure table, no acting surface" claim two paragraphs up rather than
 # leaving it as prose. Deliberately NOT applied to `shape`/`delivery` (in scope, but not asked
@@ -44,7 +44,7 @@
 }:
 
 let
-  # Shared by every NixOS-eval fixture in this file, including `purity.nix`'s own bare/alone
+  # Shared by every NixOS-eval fixture in this file, including the purity check's own bare/alone
   # comparison -- one definition, so the purity check's "bare" baseline is never allowed to
   # silently drift from the baseline every other eval-test in this file already uses.
   bareStubs = {
@@ -126,7 +126,7 @@ let
   check = name: ok: detail: { inherit name ok detail; };
 
   # ── Mechanical purity: modules/disks.nix stays pure data, provably ────────────────────────────
-  # See this file's own header and purity.nix's own header for what this proves and why it is
+  # See this file's own header for what this proves and why it is
   # scoped to `disks.nix` alone. `populatedConfig` is a realistic, non-default use of the table
   # (one real-shaped disk) -- not the composed-host example, which never declares
   # `nixstorage.disks` at all (see examples/host/configuration.nix).

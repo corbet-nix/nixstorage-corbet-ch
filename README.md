@@ -596,12 +596,13 @@ scaffold's invention):
 | Path | What |
 |---|---|
 | `flake.nix` | `nixosModules.{shape,delivery,reconciler,disks,layout}` + `.default`; same quintet under `systemManagerModules.*`; `lib.partitionRoles`/`lib.buildLayoutImage` |
-| `modules/shape.nix` | dataset classes + datasets: `recordsize`/`compression` convergence, `subtreeMountable`, `prune` |
+| `modules/shape.nix` | dataset classes + datasets: `recordsize`/`compression` convergence, `subtreeMountable`, `prune` (schemas in `modules/shape/submodules.nix`) |
 | `modules/delivery.nix` | categories: `source`/`home`/`xdg`/`scope`/`mount` |
-| `modules/reconciler.nix` | Nix side: `nixstorage.reconciler` options, renders the JSON `reconcile.sh` reads |
+| `modules/reconciler.nix` | Nix side: `nixstorage.reconciler` options (schema in `modules/reconciler/options.nix`, identity/mode helpers in `lib/reconcile-resolve.nix` + `lib/reconcile-modes.nix`), renders the JSON `reconcile.sh` reads; service in `modules/reconciler/service.nix` |
 | `modules/reconcile.sh` | runtime side: the actual idempotent `chown -h`/`chmod` pass, roots-then-leaves, mis-owned-only |
 | `modules/disks.nix` | the disk table: names a host's physical devices once, read by name (here and by `nixluks`/`nixvault`, defensively) |
-| `modules/layout.nix` | pre-pool media geometry: `nixstorage.layout` options (`images` + `verify`), renders the JSON `layout-verify.sh` reads |
+| `modules/layout.nix` | pre-pool media geometry: `nixstorage.layout` options (`images` + `verify`), renders the JSON `layout-verify.sh` reads (schemas in `modules/layout/submodules.nix`, derivations in `lib/layout-model.nix`) |
+| `modules/scrub.nix` | idle-/RAM-/temperature-gated scrub scheduling (schema in `modules/scrub/options.nix`, heartbeat script in `modules/scrub/heartbeat.nix`) |
 | `modules/layout-verify.sh` | runtime side: the read-only `sfdisk --json` drift check, PASS/FAIL/SKIP per partition |
 | `lib/image.nix` | the image builder: a resolved partition list -> one raw disk image, a pure derivation |
 | `lib/partition-roles.nix` | the fixed role catalogue (`esp`/`raw`/`luks`) — GPT type-GUID + what, if anything, gets formatted |
@@ -609,7 +610,14 @@ scaffold's invention):
 | `checks/` | eval-time behavioral tests against the composed system |
 | `experiments/` | open questions and unmeasured defaults |
 | `studies/` | write-ups, including the traversability and sandboxed-image-building measurements |
-| `LICENSE` | MIT |
+| `LICENSE-APACHE` + `LICENSE-MIT` | dual licence, MIT OR Apache-2.0 |
+
+## Boundary
+
+nixstorage owns the local substrate model: the disk table, partition layout,
+dataset shape, delivery categories, reconciliation, and scrub. Identity lives in
+nixiam, network sharing in nixshare, disaster-recovery copies in nixvault, and
+the appliance in nixnas. This repo never mounts, exports, backs up, or boots.
 
 ## Status
 

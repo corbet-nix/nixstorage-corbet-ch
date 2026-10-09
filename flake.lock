@@ -138,7 +138,7 @@
         "lastModified": 1791309975,
         "narHash": "sha256-mRG2l0GAfHA8QRN4ngYf9Jj3NZlkcz2m1PDCEY8myzE=",
         "ref": "refs/heads/main",
-        "rev": "d45ccf7a3f5b7dc4ceda0ba13ef96e12d18ce4fa",
+        "rev": "d46bcdc6f10f7aa4bfce8ab2ab23c292ea00fca4",
         "revCount": 30,
         "type": "git",
         "url": "https://git.corbet.ch/corbet-nix/nixhost-corbet-ch.git"
@@ -161,7 +161,7 @@
         "lastModified": 1791309531,
         "narHash": "sha256-pqsOKi25aZmqToFwcphqJ6qi86ShEZ7IxWjHooCtpb0=",
         "ref": "refs/heads/main",
-        "rev": "731fea522f88dec4ffeaa3b925e1787b734d07ec",
+        "rev": "f90657a6d2b122f89ef3fdb56d63df2185132d89",
         "revCount": 40,
         "type": "git",
         "url": "https://git.corbet.ch/corbet-nix/nixiam-corbet-ch.git"
@@ -199,7 +199,7 @@
         "lastModified": 1791317916,
         "narHash": "sha256-wC3bfwhIyknwMhVB0KlSaJw2T2XMzPkHoaqz6LwNUQk=",
         "ref": "refs/heads/main",
-        "rev": "df292fa8239531888938f3333ebeb36b34b2fa7d",
+        "rev": "30350c370a8423b21f56da2e84e91c5013cce2da",
         "revCount": 19,
         "type": "git",
         "url": "https://git.corbet.ch/corbet-nix/nixtest-corbet-ch.git"

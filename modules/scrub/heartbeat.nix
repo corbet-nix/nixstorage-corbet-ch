@@ -139,6 +139,26 @@ pkgs.writeShellScript "nixstorage-scrub-heartbeat" ''
     return 0
   }
 
+  # "Did this pool's scan FINISH since $2 (epoch seconds)?" -- $1 = `zpool status` output.
+  # OpenZFS prints a finished scrub as
+  #   scan: scrub repaired <size> in <time> with <n> errors on <date>
+  # and a finished resilver as `resilvered <size> in <time> with <n> errors on <date>`
+  # (zfs 2.4.4 strings: "scrub repaired %s in %s with %llu errors on %s"). The word
+  # "scrubbed" appears only in the error-scrub line, which carries no "errors on". An earlier
+  # version matched only (scrubbed|resilvered), so a finished scrub was never recognised, no
+  # `.completed` stamp was ever written for a zfs job, and every completion was followed by a
+  # brand-new full scrub of the same pool at the next tick, over and over, while a pool behind
+  # it in the job list only ever got the slots that pool yielded.
+  # The finish date must not predate the nibble: a start that failed leaves the PREVIOUS scan's
+  # "repaired ... on <old date>" line in the status, which must not be taken as a completion.
+  zfs_scan_finished_since() {
+    local line when epoch
+    line=$(printf '%s\n' "$1" | grep -m1 -E "scan:.*(scrub repaired|resilvered).*errors on") || return 1
+    when=$(printf '%s\n' "$line" | sed 's/.*errors on //')
+    epoch=$(date -d "$when" +%s 2>/dev/null) || return 1
+    [ "$epoch" -ge $(($2 - 2)) ]
+  }
+
   # Top-of-tick gate: weekday + idle. (Thermal is per-job/per-device, so
   # it's only meaningfully checked once we know which job we're about to
   # touch -- see the per-job section below and, for xfs, its monitoring
@@ -267,12 +287,13 @@ pkgs.writeShellScript "nixstorage-scrub-heartbeat" ''
       zfs)
         # `zpool scrub <pool>` both starts fresh AND resumes a paused scan
         # -- same command either way, ZFS tells them apart internally.
+        nibble_t0=$(date +%s)
         zpool scrub "$target" {fd}>&- 2>/dev/null || true
         nibble_sleep "$nibble_sec" "$temp_devices" "$temp_pace_c" || { nibble_ok=0; yield_reason="interrupted before using its full nibble budget"; }
         status_out=$(zpool status "$target" 2>/dev/null)
         if printf '%s' "$status_out" | grep -q "scan:.*in progress"; then
           zpool scrub -p "$target" 2>/dev/null || true
-        elif printf '%s' "$status_out" | grep -qE "scan:.*(scrubbed|resilvered).*errors on"; then
+        elif zfs_scan_finished_since "$status_out" "$nibble_t0"; then
           # Positive completion signal required -- absence of "in
           # progress" alone (e.g. from a failed/typo'd `zpool status`)
           # must NOT be misread as "done".

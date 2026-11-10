@@ -92,9 +92,29 @@ with lib;
       };
 
       loadThreshold = lib.mkOption {
-        type = lib.types.float;
+        type = lib.types.nullOr lib.types.float;
         default = 0.5;
-        description = "Idle gate: proceed only if 1-min load average < this * effectiveCores.";
+        description = ''
+          Idle gate: proceed only if 1-min load average < this * effectiveCores.
+          `null` switches the load gate off (a host whose load average is
+          never low, such as a build/CI machine, gates on memoryPressureFullMax
+          instead: its load says nothing about whether a scrub would hurt).
+        '';
+      };
+
+      memoryPressureFullMax = lib.mkOption {
+        type = lib.types.nullOr lib.types.float;
+        default = null;
+        example = 5.0;
+        description = ''
+          Idle gate: proceed only if the "full" line of /proc/pressure/memory
+          (PSI: share of the last 10 s in which ALL tasks stalled on memory)
+          reads avg10 below this many percent. `null` (default) = no pressure
+          gate. Fails closed: an unreadable pressure file (kernel without PSI)
+          counts as not idle. Together with minAvailablePercent this is the
+          "memory only" guard: it asks whether the machine is short of RAM,
+          not whether its CPUs are busy.
+        '';
       };
 
       effectiveCores = lib.mkOption {

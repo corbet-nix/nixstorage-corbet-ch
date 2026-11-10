@@ -32,8 +32,14 @@ pkgs.writeShellScript "nixstorage-scrub-heartbeat" ''
     )
   }
 
-  idle_load_threshold=${toString cfg.idle.loadThreshold}
+  # "" = that gate is off (the option is null)
+  idle_load_threshold=${if cfg.idle.loadThreshold == null then "" else toString cfg.idle.loadThreshold}
+  memory_pressure_full_max=${
+    if cfg.idle.memoryPressureFullMax == null then "" else toString cfg.idle.memoryPressureFullMax
+  }
   min_available_percent=${toString cfg.idle.minAvailablePercent}
+  # The kernel files the gates read; overridable only so a test can feed fixtures (the service never sets it).
+  proc_dir="''${NIXSTORAGE_SCRUB_PROC:-/proc}"
   effective_cores=${
     if cfg.idle.effectiveCores == null then "$(nproc)" else toString cfg.idle.effectiveCores
   }
@@ -56,18 +62,32 @@ pkgs.writeShellScript "nixstorage-scrub-heartbeat" ''
 
   is_idle() {
     local l a
-    l=$(cut -d' ' -f1 /proc/loadavg)
-    a=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
-    local total; total=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)
-    local threshold; threshold=$(awk -v n="$effective_cores" -v t="$idle_load_threshold" 'BEGIN{printf "%.2f", n*t}')
+    l=$(cut -d' ' -f1 "$proc_dir/loadavg")
+    a=$(awk '/MemAvailable/{print int($2/1024)}' "$proc_dir/meminfo")
+    local total; total=$(awk '/MemTotal/{print int($2/1024)}' "$proc_dir/meminfo")
     local min_mb; min_mb=$(awk -v t="$total" -v p="$min_available_percent" 'BEGIN{printf "%d", t*p}')
-    if ! awk -v l="$l" -v th="$threshold" 'BEGIN{exit !(l < th)}'; then
-      echo "nixstorage-scrub-heartbeat: not idle -- load $l >= threshold $threshold" >&2
-      return 1
+    if [ -n "$idle_load_threshold" ]; then
+      local threshold; threshold=$(awk -v n="$effective_cores" -v t="$idle_load_threshold" 'BEGIN{printf "%.2f", n*t}')
+      if ! awk -v l="$l" -v th="$threshold" 'BEGIN{exit !(l < th)}'; then
+        echo "nixstorage-scrub-heartbeat: not idle -- load $l >= threshold $threshold" >&2
+        return 1
+      fi
     fi
     if [ "$a" -lt "$min_mb" ]; then
       echo "nixstorage-scrub-heartbeat: not idle -- available ''${a}MB < ''${min_mb}MB" >&2
       return 1
+    fi
+    if [ -n "$memory_pressure_full_max" ]; then
+      # "full avg10=0.00 avg60=... total=..." -- the share of the last 10 s in which every task stalled on memory
+      local p; p=$(awk '$1=="full"{for(i=2;i<=NF;i++) if($i ~ /^avg10=/){sub(/^avg10=/,"",$i); print $i; exit}}' "$proc_dir/pressure/memory" 2>/dev/null)
+      if ! [[ "$p" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+        echo "nixstorage-scrub-heartbeat: memory pressure unreadable -- failing closed (treating as not idle)" >&2
+        return 1
+      fi
+      if ! awk -v p="$p" -v m="$memory_pressure_full_max" 'BEGIN{exit !(p < m)}'; then
+        echo "nixstorage-scrub-heartbeat: not idle -- memory pressure full avg10 $p >= $memory_pressure_full_max" >&2
+        return 1
+      fi
     fi
     return 0
   }

@@ -332,6 +332,17 @@ let
 in
 {
   inherit eval-tests modules-evaluate;
+  # the heartbeat's idle gate, run for real against fixture /proc files (see ./scrub-idle-gate.nix)
+  scrub-idle-gate = import ./scrub-idle-gate.nix {
+    inherit
+      pkgs
+      lib
+      nixpkgs
+      system
+      scrubModule
+      bareStubs
+      ;
+  };
   layout-image-build-proof = layoutChecks.layoutImageBuildProof;
   layout-partuuid-proof = layoutChecks.layoutPartUuidProof;
   layout-verify-detects-drift = layoutChecks.layoutVerifyDriftProof;

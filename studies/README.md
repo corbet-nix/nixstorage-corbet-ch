@@ -16,6 +16,11 @@ into something durable.
   `mkfs.vfat -C` need no loop device and no root to build a real,
   formatted GPT image as a pure Nix derivation, and why a partition's byte
   offset is queried back from `sgdisk` rather than recomputed by hand.
+- [`small-vm-xfs.md`](small-vm-xfs.md) — XFS on LUKS2 for small cloud
+  VMs (a throttled 1 GB metrics box and a 512 MB SSD box): why 4 KiB blocks
+  beat 8/16/64 KiB and ext4, why a large-file archive's 64 KiB recipe does
+  not carry over, and why the OS and database workloads align on one
+  partition.
 
 This second study briefly lived in a standalone `nixlayout` repo's own
 `studies/` when `modules/layout.nix` was extracted out of this one; that

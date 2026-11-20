@@ -41,6 +41,7 @@
   disksModule,
   layoutModule,
   scrubModule,
+  csrmModule,
 }:
 
 let
@@ -343,6 +344,40 @@ in
       bareStubs
       ;
   };
+  # csrm renders its two oneshots and two timers, never a destructive subcommand, with the hardening that keeps it a reader (eval-time proof)
+  csrm-renders =
+    let
+      cfg =
+        (import (nixpkgs + "/nixos/lib/eval-config.nix") {
+          inherit system;
+          modules = [
+            csrmModule
+            {
+              nixstorage.csrm = {
+                enable = true;
+                package = pkgs.hello;
+                catalogue = pkgs.writeText "csrm-catalogue.toml" "";
+                s3 = true;
+              };
+            }
+            bareStubs
+          ];
+        }).config;
+      exec = cfg.systemd.services.csrm.serviceConfig.ExecStart;
+      deepExec = cfg.systemd.services.csrm-deep.serviceConfig.ExecStart;
+      ok =
+        lib.hasInfix "csrm run --s3 " exec
+        && lib.hasInfix "--textfile /var/lib/node-exporter-textfile/csrm.prom" exec
+        && lib.hasInfix "--deep" deepExec
+        && !(lib.hasInfix "evict" exec)
+        && !(lib.hasInfix "evict" deepExec)
+        && cfg.systemd.services.csrm.serviceConfig.NoNewPrivileges
+        && cfg.systemd.services.csrm.serviceConfig.ProtectSystem == "strict"
+        && cfg.systemd.timers.csrm.timerConfig.OnUnitActiveSec == "10min"
+        && cfg.systemd.timers.csrm-deep.timerConfig.OnCalendar == "*-*-* 03:40:00";
+    in
+    assert lib.assertMsg ok "nixstorage.csrm did not render the expected dry-run units and timers";
+    pkgs.writeText "csrm-renders" "ok";
   layout-image-build-proof = layoutChecks.layoutImageBuildProof;
   layout-partuuid-proof = layoutChecks.layoutPartUuidProof;
   layout-verify-detects-drift = layoutChecks.layoutVerifyDriftProof;

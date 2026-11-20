@@ -69,6 +69,8 @@ in
   # SCOPE note) -- deliberately absent from systemManagerModules below,
   # unlike its five siblings.
   nixosModules.scrub = ./modules/scrub.nix;
+  # nixstorage.csrm -- runs csrm (Storage Resource Management, dry-run only in v1) as two timers; NixOS-only (systemd units), like scrub.
+  nixosModules.csrm = ./modules/csrm.nix;
   nixosModules.default = {
     imports = [
       self.nixosModules.shape
@@ -77,6 +79,7 @@ in
       self.nixosModules.disks
       self.nixosModules.layout
       self.nixosModules.scrub
+      self.nixosModules.csrm
     ];
   };
 
@@ -156,6 +159,7 @@ in
       disksModule = self.nixosModules.disks;
       layoutModule = self.nixosModules.layout;
       scrubModule = self.nixosModules.scrub;
+      csrmModule = self.nixosModules.csrm;
     }
   );
 

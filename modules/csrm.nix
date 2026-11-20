@@ -34,7 +34,7 @@ let
     SystemCallArchitectures = "native";
   };
   environment = {
-    CSRM_CATALOGUE = toString cfg.catalogue;
+    CSRM_CATALOGUE = "${cfg.catalogue}";  # interpolation, not toString: the store path keeps its context and stays a dependency of the unit
     CSRM_STATE = "/var/lib/csrm/observations.json";
     PATH = lib.mkForce (lib.makeBinPath cfg.extraPackages);
   } // lib.optionalAttrs (cfg.kubeconfig != null) { KUBECONFIG = toString cfg.kubeconfig; };

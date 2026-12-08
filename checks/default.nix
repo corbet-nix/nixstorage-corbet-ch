@@ -32,6 +32,7 @@
   pkgs,
   lib,
   nixpkgs,
+  self,
   system,
   nixiam,
   nixtest,
@@ -333,6 +334,15 @@ let
 in
 {
   inherit eval-tests modules-evaluate;
+
+  # The shared private-pattern scan over this repo's own source, from the same nixtest fixture
+  # `disks-purity` above comes from -- a fast-failing backstop against publishing the family's
+  # already-known private values. It reads `self`, so it scans exactly what `nix flake check`
+  # would publish.
+  leak-check = nixtest.lib.mkLeakCheck {
+    inherit pkgs;
+    src = self;
+  };
   # the heartbeat's idle gate, run for real against fixture /proc files (see ./scrub-idle-gate.nix)
   scrub-idle-gate = import ./scrub-idle-gate.nix {
     inherit

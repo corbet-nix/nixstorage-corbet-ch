@@ -149,6 +149,7 @@ in
       inherit
         lib
         nixpkgs
+        self
         system
         nixiam
         nixtest

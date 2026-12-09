@@ -449,18 +449,6 @@ consumed here by name),
 [nixvault](https://git.corbet.ch/corbet-nix/nixvault-corbet-ch), and
 [nixnas](https://git.corbet.ch/corbet-nix/nixnas).
 
-## Design direction
-
-Design decisions for the system this repository is part of. Items under "Planned" are not built yet.
-
-- Every host follows one storage layout.
-- nixfs covers filesystems, nixstorage covers hardware; site-specific values live outside these repos.
-- Mount anchors express the medium (/solid for SSD, /hdd for HDD) with the same tree below.
-
-Planned:
-
-- One master tree of locations; hosts enable what their roles need; each location defines settings per filesystem.
-
 ## Licence
 
 Outbound licence is `MIT OR Apache-2.0`. See `LICENSE-MIT` and `LICENSE-APACHE`; every source file carries `SPDX-License-Identifier: MIT OR Apache-2.0`.

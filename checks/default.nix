@@ -388,6 +388,26 @@ in
     in
     assert lib.assertMsg ok "nixstorage.csrm did not render the expected dry-run units and timers";
     pkgs.writeText "csrm-renders" "ok";
+  # the DRBD overlay evaluates and carries both fixes: drbd has the host keyutils, coccinelle no broken pcre input (eval-time proof; nothing is built)
+  drbd-overlay =
+    let
+      overlaid = pkgs.extend self.overlays.drbd;
+      hasKeyutils = lib.any (d: (d.pname or "") == "keyutils") overlaid.drbd.buildInputs;
+      noBrokenPcre = lib.all (
+        d: (d.pname or "") != "pcre" || !(d.meta.broken or false)
+      ) overlaid.coccinelle.buildInputs;
+    in
+    assert lib.assertMsg hasKeyutils "overlays.drbd: drbd does not take the host keyutils library";
+    assert lib.assertMsg noBrokenPcre "overlays.drbd: coccinelle still has a broken pcre input";
+    pkgs.writeText "drbd-overlay-drvpaths" (
+      builtins.unsafeDiscardStringContext (
+        lib.concatMapStringsSep "\n" (p: p.drvPath) [
+          overlaid.drbd
+          overlaid.drbd-reactor
+          overlaid.coccinelle
+        ]
+      )
+    );
   layout-image-build-proof = layoutChecks.layoutImageBuildProof;
   layout-partuuid-proof = layoutChecks.layoutPartUuidProof;
   layout-verify-detects-drift = layoutChecks.layoutVerifyDriftProof;

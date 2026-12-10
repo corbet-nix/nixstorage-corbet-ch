@@ -112,6 +112,15 @@ in
     ];
   };
 
+  # The DRBD 9 userland of the storage platform: drbd-reactor (not in nixpkgs) and two fixes to
+  # nixpkgs' own `drbd` and `coccinelle` (overlays/drbd.nix). A consumer that needs `pkgs.drbd-reactor`
+  # or the fixed `pkgs.drbd` applies the overlay: `nixpkgs.overlays = [ nixstorage.overlays.drbd ];`.
+  overlays.drbd = import ./overlays/drbd.nix;
+
+  packages = forAllSystems (system: {
+    drbd-reactor = (pkgsFor system).callPackage ./pkgs/drbd-reactor.nix { };
+  });
+
   # The partition-role catalogue, exposed so a consumer can inspect or
   # validate it without re-reading the file -- same reason nixfs
   # exposes `lib.catalogue`.

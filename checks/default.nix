@@ -255,7 +255,7 @@ let
       )
 
       # --- nixstorage.scrub: the group-lock's own bash ${...} survives Nix's antiquotation ---
-      # Regression pin for a real incident (2026-08-01): the lockfile line's
+      # Regression pin for an earlier defect: the lockfile line's
       # `${group:-__solo-$name}` was written WITHOUT the `''$` escape this module's
       # heartbeat string needs for a literal bash `${...}` (see the sibling
       # `''${nibble_min}min''${temp_devices:+...}` a few lines below it, which already
@@ -265,7 +265,7 @@ let
       # `groups/group:-__solo-$name.lock`, not a real expansion. Bash still happily expanded the
       # bare `$name` in that leftover text (valid on its own), so every job silently got its own
       # unique, never-shared lockfile regardless of its declared `group` -- no eval error, no build
-      # failure, fully invisible until the actual runtime lock files were inspected on a live host.
+      # failure, fully invisible until the actual runtime lock files were inspected on a live system.
       # This is exactly the cross-job double-load protection the group mechanism exists for (see
       # the module header's ASM1166-port-multiplier rationale), so a silent regression here is not
       # cosmetic.

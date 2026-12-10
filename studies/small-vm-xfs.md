@@ -6,7 +6,7 @@ Two small cloud machines get a fresh, encrypted disk layout:
 
 | Machine | Shape | Disk | Main writer |
 |---|---|---|---|
-| A: GCP e2-micro | 0.25 vCPU, 1 GB RAM, zram | 20 GiB pd-standard: 15 read / 30 write IOPS, 2.4 MiB/s each way (HDD-backed) | VictoriaMetrics filling the disk with history |
+| A: small GCP VM | 0.25 vCPU, 1 GB RAM, zram | 20 GiB pd-standard: 15 read / 30 write IOPS, 2.4 MiB/s each way (HDD-backed) | VictoriaMetrics filling the disk with history |
 | B: Vultr vc2-1c-0.5gb (free) | 1 vCPU, 512 MB RAM | 10 GB SSD | SQLite (WAL) plus the OS's Nix store updates |
 
 Every disk is LUKS2. The questions: which filesystem and which parameters, whether 64 KiB XFS blocks

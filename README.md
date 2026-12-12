@@ -49,7 +49,7 @@ or perform work.
 | `systemManagerModules.shape`, `.delivery`, `.reconciler`, `.disks`, `.layout` | The same five modules on system-manager's option surface |
 | `systemManagerModules.default` | Imports the five system-manager modules above (`scrub` and `csrm` are NixOS-only) |
 | `overlays.drbd` | `overlays/drbd.nix`: `drbd-reactor` and the two nixpkgs fixes the DRBD platform needs (`drbd` with the host keyutils library, `coccinelle` without its broken pcre input) |
-| `packages.<system>.drbd-reactor` | `pkgs/drbd-reactor.nix`: LINBIT's DRBD event daemon with the promoter plugin, vendored in nixpkgs shape |
+| `packages.<system>.drbd-reactor` | `pkgs/drbd-reactor.nix`: LINBIT's DRBD event daemon with the promoter plugin, the static release of the `ck8s` repository (upstream tag plus our patches), fetched by version and checksum |
 | `lib.partitionRoles` | The fixed partition-role catalogue (`esp`, `raw`, `luks`) |
 | `lib.buildLayoutImage` | `{ pkgs }: <image builder>`, usable without the module system |
 | `checks.<system>.*` | Evaluation, purity, leak, and build-level checks (see below) |
@@ -405,7 +405,7 @@ direction:
 |---|---|
 | `flake.nix` | Thin flake: inputs and a call to `outputs.nix`. |
 | `outputs.nix` | All flake outputs: modules, overlay, package, `lib`, `checks`, `formatter`. |
-| `pkgs/drbd-reactor.nix` | The vendored drbd-reactor derivation. |
+| `pkgs/drbd-reactor.nix` | The drbd-reactor package: the fetch of the `ck8s` release archive. |
 | `overlays/drbd.nix` | The DRBD overlay: drbd-reactor plus the `drbd` and `coccinelle` fixes. |
 | `modules/shape.nix` | Dataset classes and datasets (schema in `modules/shape/submodules.nix`). |
 | `modules/delivery.nix` | Delivery categories. |

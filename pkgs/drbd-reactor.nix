@@ -1,51 +1,41 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-# pkgs/drbd-reactor.nix
-#
-# drbd-reactor: LINBIT's DRBD event daemon with the promoter plugin (simple HA for DRBD
-# resources). nixpkgs has no package for it, so this is a vendored derivation in nixpkgs shape;
-# when nixpkgs gains one, this collapses to a version bump or disappears.
-{
-  lib,
-  rustPlatform,
-  fetchzip,
+# drbd-reactor: LINBIT's DRBD event daemon with the promoter plugin (simple HA for DRBD resources), and drbd-reactorctl. The release
+# of the ck8s repository: the upstream tag with our patches, its tests run, built as static x86_64 Linux binaries when it was shipped
+# (ck8s patches/drbd-reactor.pin), fetched by version and checksum; nothing is compiled here. The archive also holds the upstream
+# example unit and the man pages. To move to a new release, change `release`, `version` and the hash together: the hash is the
+# release's SHA256SUMS line for the archive, as SRI (`nix hash convert --hash-algo sha256 --to sri <hex>`).
+{ lib
+, stdenvNoCC
+, fetchurl
+,
 }:
 
-rustPlatform.buildRustPackage rec {
+stdenvNoCC.mkDerivation rec {
   pname = "drbd-reactor";
   version = "1.9.0";
+  # the ck8s release that ships this drbd-reactor version
+  release = "0.1.0";
 
-  # The release tarball (codeload), pinned by hash (of the unpacked tree).
-  src = fetchzip {
-    url = "https://github.com/LINBIT/drbd-reactor/archive/refs/tags/v${version}.tar.gz";
-    hash = "sha256-6E/RITQLHeqDiDQqOhdyRa5nQiBFZuug+Izja3VPdrM=";
+  src = fetchurl {
+    url = "https://git.corbet.ch/corbet-infra/ck8s/releases/download/v${release}/drbd-reactor-${version}-linux-amd64.tar.gz";
+    hash = "sha256-vvujnEs4xI5ogQj5YegAp3fbg4uRGN1E1vMhxqm7GH8=";
   };
 
-  cargoHash = "sha256-y1LZ3ieC3hRjjYbaEUKzooC7vvu8twhDANdKwBde0ns=";
+  dontBuild = true;
+  # the binaries stay byte-identical to the release (static: nothing to patch, already stripped)
+  dontFixup = true;
 
-  # Current rustc denies clap 2's `crate_authors!` expansion (implicit autoref
-  # of a raw pointer). The authors are static upstream metadata, so name them
-  # directly; `--version` output is unchanged apart from the separator.
-  postPatch = ''
-    substituteInPlace src/bin/drbd-reactorctl.rs \
-      --replace-fail '.author(crate_authors!("\n"))' \
-        '.author("Roland Kammerer <roland.kammerer@linbit.com>, Moritz Wanzenböck <moritz.wanzenboeck@linbit.com>")'
-  '';
-
-  # Upstream `make install` places the binaries in /usr/sbin, the example
-  # service in /lib/systemd/system and the man pages in /usr/share/man. A
-  # NixOS module pulls the unit in through `systemd.packages` and runs the
-  # store path below.
-  postInstall = ''
-    install -D -m 0644 example/drbd-reactor.service \
-      "$out/lib/systemd/system/drbd-reactor.service"
+  # The archive places the binaries in bin/, the upstream example service in lib/systemd/system (naming /usr/sbin/drbd-reactor) and
+  # the man pages in share/man. A NixOS module pulls the unit in through `systemd.packages` and runs
+  # the store path below.
+  installPhase = ''
+    runHook preInstall
+    install -D -m 0755 -t "$out/bin" bin/drbd-reactor bin/drbd-reactorctl
+    install -D -m 0644 lib/systemd/system/drbd-reactor.service "$out/lib/systemd/system/drbd-reactor.service"
     substituteInPlace "$out/lib/systemd/system/drbd-reactor.service" \
       --replace-fail "/usr/sbin/drbd-reactor" "$out/bin/drbd-reactor"
-    install -D -m 0644 doc/drbd-reactor.1 doc/drbd-reactorctl.1 \
-      -t "$out/share/man/man1/"
-    install -D -m 0644 doc/drbd-reactor.toml.5 doc/drbd-reactor.promoter.5 \
-      doc/drbd-reactor.debugger.5 doc/drbd-reactor.umh.5 \
-      doc/drbd-reactor.prometheus.5 doc/drbd-reactor.agentx.5 \
-      -t "$out/share/man/man5/"
+    install -D -m 0644 -t "$out/share/man/man1/" share/man/man1/*
+    install -D -m 0644 -t "$out/share/man/man5/" share/man/man5/*
+    runHook postInstall
   '';
 
   meta = {
@@ -54,6 +44,7 @@ rustPlatform.buildRustPackage rec {
     license = lib.licenses.asl20;
     mainProgram = "drbd-reactor";
     maintainers = [ ];
-    platforms = lib.platforms.linux;
+    platforms = [ "x86_64-linux" ];
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 }

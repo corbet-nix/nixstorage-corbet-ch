@@ -28,7 +28,7 @@
 # machine we are talking about at all.
 #
 # ⚠ BY-ID OR BY-UUID ONLY, ENFORCED. /dev/sdX is refused by the type, not by convention.
-# On 2026-07-29 a reboot moved a rescue stick from sdr to sdq while a blank 239 GiB drive
+# After a reboot a rescue stick can move from sdr to sdq while a blank drive
 # took over sdr; a partition table written to the remembered letter would have gone to the
 # wrong disk entirely. Letters are not identity.
 { config, lib, ... }:

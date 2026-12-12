@@ -255,7 +255,7 @@ let
       )
 
       # --- nixstorage.scrub: the group-lock's own bash ${...} survives Nix's antiquotation ---
-      # Regression pin for a real incident (2026-08-01): the lockfile line's
+      # Regression pin for a real incident: the lockfile line's
       # `${group:-__solo-$name}` was written WITHOUT the `''$` escape this module's
       # heartbeat string needs for a literal bash `${...}` (see the sibling
       # `''${nibble_min}min''${temp_devices:+...}` a few lines below it, which already

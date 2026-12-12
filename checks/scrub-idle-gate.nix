@@ -5,7 +5,7 @@
 # with NIXSTORAGE_SCRUB_PROC pointing at fake /proc files (loadavg, meminfo, pressure/memory), so each gate is proved to
 # refuse (and to name why) and to let a quiet machine through. The module is configured with no job: a passing gate falls
 # through the empty job list and says "nothing due this tick", a refusing one prints "not idle -- <reason>" and exits 0.
-#   - memory-pressure gate (the srv policy: loadThreshold = null, memoryPressureFullMax = 5): a load of 80 does NOT block,
+#   - memory-pressure gate (a policy for a busy storage host: loadThreshold = null, memoryPressureFullMax = 5): a load of 80 does NOT block,
 #     pressure full avg10 6.5 blocks, an unreadable pressure file fails closed
 #   - load gate (default): a load above threshold * effectiveCores blocks
 #   - minAvailablePercent still applies in both
